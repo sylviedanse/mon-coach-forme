@@ -145,3 +145,13 @@ test('eau : 1 litre par jour, points, relecture', () => {
   assert.deepEqual(L.restore(JSON.stringify(s)).water, { [T]: 5000 });
   delete s.water; assert.deepEqual(L.restore(JSON.stringify(s)).water, {});
 });
+
+test('routine personnelle : relecture, nettoyage, points plafonnés', () => {
+  const s = mk(), x0 = L.xp(s);
+  s.myRituals = [{ id: 'r-abc', label: 'Vitamines', emoji: '💊' }, { id: '"><b', label: 'x' }, { id: 'r-d', label: 'y', emoji: '<b>' }];
+  s.rituals = { [T]: { abdos: true, vacuum: true, 'r-a': true, 'r-b': true, 'r-c': true, 'r-d': true } };
+  assert.equal(L.xp(s) - x0, 40);
+  const r = L.restore(JSON.stringify(s));
+  assert.deepEqual(r.myRituals, [{ id: 'r-abc', label: 'Vitamines', emoji: '💊' }, { id: 'r-d', label: 'y', emoji: '💊' }]);
+  assert.deepEqual(r.rituals, s.rituals);
+});

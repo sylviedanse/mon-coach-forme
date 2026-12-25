@@ -160,11 +160,16 @@ export const MAX_WATER = 5000;
 export const waterGoalDays = (s) => Object.values(s.water).filter((n) => n >= WATER_GOAL).length;
 
 /* ---------- Rituels à cocher chaque jour ---------- */
+export const ROUTINE_EMOJI = ['💊', '🌿', '🧘‍♀️', '⭐'];
 export const RITUALS = {
   abdos: { label: 'Routine abdos', emoji: '💪' },
   vacuum: { label: 'Stomach vacuum', emoji: '🌬️' },
 };
-const ritualCount = (s) => Object.values(s.rituals).reduce((a, r) => a + Object.keys(r).length, 0);
+// Lignes ajoutées par l'utilisatrice : leur nom reste sur son téléphone.
+export const MAX_MINE = 10;
+const isMine = (k) => /^r-[a-z0-9]{1,10}$/.test(k);
+/** 4 lignes au plus rapportent des points chaque jour. */
+const ritualCount = (s) => Object.values(s.rituals).reduce((a, r) => a + Math.min(4, Object.keys(r).length), 0);
 
 /* ---------- Jeu : seules les actions comptent, jamais les calories ni les kilos ---------- */
 export function activeDays(s) {
@@ -272,7 +277,7 @@ export function search(foods, q) {
 }
 
 /* ---------- Données et sauvegarde ---------- */
-export const emptyState = () => ({ app: 'mon-coach-forme', v: 1, profile: null, weights: [], measures: [], meals: [], sports: [], challenges: {}, steps: {}, stepGoal: 7000, water: {}, rituals: {}, foods: [], badges: {}, level: 1, lastExport: null });
+export const emptyState = () => ({ app: 'mon-coach-forme', v: 1, profile: null, weights: [], measures: [], meals: [], sports: [], challenges: {}, steps: {}, stepGoal: 7000, water: {}, rituals: {}, myRituals: [], foods: [], badges: {}, level: 1, lastExport: null });
 export const uid = () => Math.random().toString(36).slice(2, 10);
 
 /** Relit une sauvegarde en ne gardant que ce qui est valide. Lève une erreur claire sinon. */
@@ -311,8 +316,9 @@ export function restore(text) {
   for (const d of Object.keys(r.challenges || {})) if (isDay(d)) s.challenges[d] = true;
   for (const [d, n] of Object.entries(r.steps || {})) if (isDay(d) && num(n, 1, MAX_STEPS)) s.steps[d] = Math.round(n);
   for (const [d, n] of Object.entries(r.water || {})) if (isDay(d) && num(n, 1, MAX_WATER)) s.water[d] = Math.round(n);
+  s.myRituals = list(r.myRituals).filter((x) => isMine(x.id) && x.label).slice(0, MAX_MINE).map((x) => ({ id: x.id, label: String(x.label).slice(0, 40), emoji: ROUTINE_EMOJI.includes(x.emoji) ? x.emoji : ROUTINE_EMOJI[0] }));
   for (const [d, x] of Object.entries(r.rituals || {})) {
-    const done = Object.fromEntries(Object.keys(RITUALS).filter((k) => x?.[k] === true).map((k) => [k, true]));
+    const done = Object.fromEntries(Object.keys(x || {}).filter((k) => x[k] === true && (Object.hasOwn(RITUALS, k) || isMine(k))).map((k) => [k, true]));
     if (isDay(d) && Object.keys(done).length) s.rituals[d] = done;
   }
   if (num(r.stepGoal, 1000, 50000)) s.stepGoal = Math.round(r.stepGoal);

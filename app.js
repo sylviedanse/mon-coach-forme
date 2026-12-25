@@ -110,7 +110,7 @@ function home() {
   <div class="two"><button class="btn go" data-a="food"><span class="emo">🍽️</span>J'ai mangé</button><button class="btn go" data-a="tab" data-v="sport"><span class="emo">👟</span>J'ai bougé</button></div>
   ${waterCard()}
   ${stepsCard(t)}
-  ${S.profile.noDeficit ? '' : ritualsCard()}
+  ${ritualsCard()}
   <section class="card defi ${done ? 'done' : ''}"><div class="row"><span class="emo">${de}</span><div class="grow"><small>Petit défi du jour</small><h2>${dt}</h2></div></div>
     ${done ? '<p><b>Réussi, bravo !</b> Un nouveau défi arrive demain.</p>' : '<button class="btn" data-a="defi">C\'est fait ! +15 points</button>'}</section>
   ${S.profile.name ? '' : `<section class="card"><div class="row"><span class="emo">👋</span><h2 class="grow">Comment t'appelles-tu ?</h2></div><button class="btn" data-a="onboard">Ajouter mon prénom</button></section>`}
@@ -149,11 +149,21 @@ function waterCard() {
     <button class="btn" data-a="water" data-v="1" ${n >= L.MAX_WATER ? 'disabled' : ''}>+ 1 verre (25 cl)</button>
     ${n ? '<button class="link" data-a="water" data-v="-1">Retirer un verre</button>' : ''}</section>`;
 }
+/** Pas d'exercices du ventre proposés en cas de grossesse ou d'allaitement. */
+const routine = () => [...(S.profile.noDeficit ? [] : Object.entries(L.RITUALS).map(([id, r]) => ({ id, ...r }))), ...S.myRituals];
 function ritualsCard() {
-  const done = S.rituals[today()] || {};
-  return `<section class="card"><h2>Mes rituels du jour</h2><div class="list">${Object.entries(L.RITUALS).map(([k, r]) => `<button class="item ritual" data-a="ritual" data-v="${k}" role="checkbox" aria-checked="${!!done[k]}"><span class="emo">${r.emoji}</span><span class="grow">${r.label}<small>${done[k] ? 'Fait, bravo !' : 'Touche quand c’est fait'}</small></span><span class="tick">${done[k] ? '✓' : ''}</span></button>`).join('')}</div>
-    <details><summary>Comment faire le stomach vacuum ?</summary><ol class="steps"><li>À jeun, debout ou allongée sur le dos, genoux pliés.</li><li>Expire doucement tout ton air.</li><li>Rentre le ventre, comme pour rapprocher le nombril du dos.</li><li>Tiens 5 à 10 secondes, sans forcer, puis respire normalement.</li><li>Recommence 3 à 5 fois.</li></ol>
-    <p class="note">Il fait travailler les muscles profonds du ventre, mais ne fait pas fondre le gras à cet endroit. Arrête si tu as mal ou la tête qui tourne. Évite-le si tu es enceinte. Demande d'abord à ton médecin en cas d'accouchement ou d'opération récents, d'hypertension, de problème cardiaque ou de hernie.</p></details></section>`;
+  const done = S.rituals[today()] || {}, all = routine();
+  return `<section class="card"><h2>Ma routine du jour</h2>${all.length ? `<div class="list">${all.map((r) => `<button class="item ritual" data-a="ritual" data-v="${esc(r.id)}" role="checkbox" aria-checked="${!!done[r.id]}"><span class="emo">${r.emoji}</span><span class="grow">${esc(r.label)}<small>${done[r.id] ? 'Fait, bravo !' : 'Touche quand c’est fait'}</small></span><span class="tick">${done[r.id] ? '✓' : ''}</span></button>`).join('')}</div>` : '<p>Ajoute ici ce que tu veux faire chaque jour.</p>'}
+    <button class="btn" data-a="routine">+ Ajouter à ma routine</button>
+    ${S.profile.noDeficit ? '' : `<details><summary>Comment faire le stomach vacuum ?</summary><ol class="steps"><li>À jeun, debout ou allongée sur le dos, genoux pliés.</li><li>Expire doucement tout ton air.</li><li>Rentre le ventre, comme pour rapprocher le nombril du dos.</li><li>Tiens 5 à 10 secondes, sans forcer, puis respire normalement.</li><li>Recommence 3 à 5 fois.</li></ol>
+    <p class="note">Il fait travailler les muscles profonds du ventre, mais ne fait pas fondre le gras à cet endroit. Arrête si tu as mal ou la tête qui tourne. Évite-le si tu es enceinte. Demande d'abord à ton médecin en cas d'accouchement ou d'opération récents, d'hypertension, de problème cardiaque ou de hernie.</p></details>`}</section>`;
+}
+function routineSheet() {
+  open('Ma routine', `<form data-f="routine" novalidate>
+    <div class="field"><label for="label">Que veux-tu ajouter ?</label><input type="text" id="label" name="label" maxlength="40" autocomplete="off" placeholder="Mes vitamines"><small>Ce nom reste sur ton téléphone.</small><p class="err" id="label-err" role="alert"></p></div>
+    ${radios('emoji', 'Son symbole', L.ROUTINE_EMOJI.map((e) => [e, e]), L.ROUTINE_EMOJI[0])}
+    <button class="btn go">Ajouter</button></form>
+    ${S.myRituals.length ? `<h3>Mes ajouts</h3><div class="list">${S.myRituals.map((x) => `<div class="item"><span class="emo">${x.emoji}</span><span class="grow">${esc(x.label)}</span><button class="icon plain" data-a="del-routine" data-v="${esc(x.id)}" aria-label="Retirer ${esc(x.label)}">✕</button></div>`).join('')}</div>` : ''}`);
 }
 function weekSteps() {
   const days = Array.from({ length: 7 }, (_, i) => L.addDays(day, i - 6)), g = S.stepGoal;
@@ -207,7 +217,7 @@ function game() {
   <section class="card"><div class="row"><div class="medal">${v.l}</div><div class="grow"><small>Niveau ${v.l}</small><h2>${v.name}</h2></div></div>
     <div class="bar xp" role="img" aria-label="${Math.round(v.pct * 100)} % du niveau"><i style="width:${v.pct * 100}%"></i></div>
     <p>Encore <b>${fr(v.to - pts)} points</b> avant le niveau ${v.l + 1}.</p>
-    <details><summary>Comment gagner des points ?</summary><p>Noter un repas : 10 points (jusqu'à 3 par jour). Bouger : 20 par jour. Noter tes pas : 10, et 10 de plus si l'objectif est atteint. Boire 1 litre d'eau : 10. Rituels du jour : 10 chacun. Défi du jour : 15. Se peser : 10, une fois par semaine. Prendre ses mensurations : 30, une fois par mois.<br><br>Ce que tu manges, ton poids et tes centimètres ne changent <b>jamais</b> tes points.</p></details></section>
+    <details><summary>Comment gagner des points ?</summary><p>Noter un repas : 10 points (jusqu'à 3 par jour). Bouger : 20 par jour. Noter tes pas : 10, et 10 de plus si l'objectif est atteint. Boire 1 litre d'eau : 10. Routine du jour : 10 par ligne cochée, jusqu'à 4. Défi du jour : 15. Se peser : 10, une fois par semaine. Prendre ses mensurations : 30, une fois par mois.<br><br>Ce que tu manges, ton poids et tes centimètres ne changent <b>jamais</b> tes points.</p></details></section>
   <section class="card"><div class="two" style="text-align:center"><div><div class="emo">🔥</div><h2>${plural(L.streak(S, today()), 'jour')}</h2><small>de suite (record : ${fr(L.bestStreak(S))})</small></div><div><div class="emo">🗓️</div><h2>${plural(L.activeDays(S).length, 'jour')}</h2><small>au total, jamais perdus</small></div></div></section>
   <section class="card"><h2>Ma courbe de poids</h2>
     ${ws.length > 1 ? chart(ws, S.profile.goal) : `<p>Ton premier point : <b>${fr(ws[0].kg, 1)} kg</b>. La courbe apparaîtra à ta prochaine pesée.</p>`}
@@ -684,8 +694,10 @@ const A = {
     const d = today(), r = { ...S.rituals[d] };
     if (r[k]) delete r[k]; else r[k] = true;
     if (Object.keys(r).length) S.rituals[d] = r; else delete S.rituals[d];
-    commit(r[k] ? `${L.RITUALS[k].label} : fait ! +10 points` : 'Décoché.');
+    commit(r[k] ? `${routine().find((x) => x.id === k)?.label} : fait !` : 'Décoché.');
   },
+  routine: routineSheet,
+  'del-routine': (v) => { const i = S.myRituals.findIndex((x) => x.id === v), item = S.myRituals[i]; if (!item) return; S.myRituals.splice(i, 1); close(); commit('Retiré de ta routine.', () => { S.myRituals.splice(i, 0, item); commit(); }); },
   'go-day': (v) => { day = v; render(); },
   'del-steps': () => { const d = day, n = S.steps[d]; delete S.steps[d]; close(); commit('Pas retirés.', () => { S.steps[d] = n; commit(); }); },
   'corps-day': (v) => { corpsDay = L.sortedMeasures(S)[v]?.d; render(); },
@@ -710,6 +722,15 @@ const F = {
     addMeal({ slot: f.elements.slot.value, name: p.name, info: `${fr(g)} g ou ml`, kcal, scan: true });
   },
   code: (f) => { const c = f.elements.code.value.replace(/\D/g, ''); if (showErrors(f, L.validBarcode(c) ? {} : { code: 'Vérifie les chiffres : il en faut 8, 12 ou 13, et l\'un d\'eux semble faux.' })) lookup(c); },
+  routine: (f) => {
+    const label = f.elements.label.value.trim(), e = {};
+    if (!label) e.label = 'Écris un nom.';
+    else if (S.myRituals.some((x) => L.norm(x.label) === L.norm(label))) e.label = 'Cette ligne est déjà dans ta routine.';
+    else if (S.myRituals.length >= L.MAX_MINE) e.label = `Tu as déjà ${L.MAX_MINE} ajouts. Retires-en un d'abord.`;
+    if (!showErrors(f, e)) return;
+    S.myRituals.push({ id: `r-${L.uid()}`, label, emoji: f.elements.emoji.value }); close();
+    commit(`${label} ajouté à ta routine !`);
+  },
   steps: (f) => {
     const whole = (x) => num(x.value.replace(/[.,\s]/g, '')), n = whole(f.elements.steps), g = whole(f.elements.goal), e = {};
     if (!(n >= 1 && n <= L.MAX_STEPS)) e.steps = 'Indique ton nombre de pas, par exemple 4 500.';
