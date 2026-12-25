@@ -126,3 +126,12 @@ test('pas : objectif 7 000, points, relecture', () => {
   const r = L.restore(JSON.stringify(s)); assert.equal(Object.keys(r.steps).length, 2);
   delete s.steps; delete s.stepGoal; assert.equal(L.restore(JSON.stringify(s)).stepGoal, 7000);
 });
+
+test('rituels : points, relecture, valeurs inconnues ignorées', () => {
+  const s = mk(), x0 = L.xp(s);
+  s.rituals = { [T]: { vacuum: true } };
+  assert.equal(L.xp(s) - x0, 10);
+  s.rituals['2026-06-14'] = { autre: true }; s.rituals.x = { vacuum: true };
+  assert.deepEqual(L.restore(JSON.stringify(s)).rituals, { [T]: { vacuum: true } });
+  delete s.rituals; assert.deepEqual(L.restore(JSON.stringify(s)).rituals, {});
+});

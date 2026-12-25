@@ -109,6 +109,7 @@ function home() {
   </section>
   <div class="two"><button class="btn go" data-a="food"><span class="emo">🍽️</span>J'ai mangé</button><button class="btn go" data-a="tab" data-v="sport"><span class="emo">👟</span>J'ai bougé</button></div>
   ${stepsCard(t)}
+  ${S.profile.noDeficit ? '' : ritualsCard()}
   <section class="card defi ${done ? 'done' : ''}"><div class="row"><span class="emo">${de}</span><div class="grow"><small>Petit défi du jour</small><h2>${dt}</h2></div></div>
     ${done ? '<p><b>Réussi, bravo !</b> Un nouveau défi arrive demain.</p>' : '<button class="btn" data-a="defi">C\'est fait ! +15 points</button>'}</section>
   ${S.profile.name ? '' : `<section class="card"><div class="row"><span class="emo">👋</span><h2 class="grow">Comment t'appelles-tu ?</h2></div><button class="btn" data-a="onboard">Ajouter mon prénom</button></section>`}
@@ -138,6 +139,12 @@ function stepsCard(d) {
     <div class="bar xp" role="img" aria-label="${fr(n || 0)} pas sur ${fr(g)}"><i style="width:${Math.min(100, ((n || 0) / g) * 100)}%"></i></div>
     ${n ? `<p>${ok ? '<b>Objectif atteint, bravo !</b>' : `Encore ${fr(g - n)} pour l'objectif. Chaque pas compte déjà !`}</p>` : ''}
     <button class="btn" data-a="steps">${n ? 'Mettre à jour' : 'Noter mes pas'}</button></section>`;
+}
+function ritualsCard() {
+  const done = S.rituals[today()] || {};
+  return `<section class="card"><h2>Mes rituels du jour</h2><div class="list">${Object.entries(L.RITUALS).map(([k, r]) => `<button class="item ritual" data-a="ritual" data-v="${k}" role="checkbox" aria-checked="${!!done[k]}"><span class="emo">${r.emoji}</span><span class="grow">${r.label}<small>${done[k] ? 'Fait, bravo !' : 'Touche quand c’est fait'}</small></span><span class="tick">${done[k] ? '✓' : ''}</span></button>`).join('')}</div>
+    <details><summary>Comment faire le stomach vacuum ?</summary><ol class="steps"><li>À jeun, debout ou allongée sur le dos, genoux pliés.</li><li>Expire doucement tout ton air.</li><li>Rentre le ventre, comme pour rapprocher le nombril du dos.</li><li>Tiens 5 à 10 secondes, sans forcer, puis respire normalement.</li><li>Recommence 3 à 5 fois.</li></ol>
+    <p class="note">Il fait travailler les muscles profonds du ventre, mais ne fait pas fondre le gras à cet endroit. Arrête si tu as mal ou la tête qui tourne. Évite-le si tu es enceinte. Demande d'abord à ton médecin en cas d'accouchement ou d'opération récents, d'hypertension, de problème cardiaque ou de hernie.</p></details></section>`;
 }
 function weekSteps() {
   const days = Array.from({ length: 7 }, (_, i) => L.addDays(day, i - 6)), g = S.stepGoal;
@@ -191,7 +198,7 @@ function game() {
   <section class="card"><div class="row"><div class="medal">${v.l}</div><div class="grow"><small>Niveau ${v.l}</small><h2>${v.name}</h2></div></div>
     <div class="bar xp" role="img" aria-label="${Math.round(v.pct * 100)} % du niveau"><i style="width:${v.pct * 100}%"></i></div>
     <p>Encore <b>${fr(v.to - pts)} points</b> avant le niveau ${v.l + 1}.</p>
-    <details><summary>Comment gagner des points ?</summary><p>Noter un repas : 10 points (jusqu'à 3 par jour). Bouger : 20 par jour. Noter tes pas : 10, et 10 de plus si l'objectif est atteint. Défi du jour : 15. Se peser : 10, une fois par semaine. Prendre ses mensurations : 30, une fois par mois.<br><br>Ce que tu manges, ton poids et tes centimètres ne changent <b>jamais</b> tes points.</p></details></section>
+    <details><summary>Comment gagner des points ?</summary><p>Noter un repas : 10 points (jusqu'à 3 par jour). Bouger : 20 par jour. Noter tes pas : 10, et 10 de plus si l'objectif est atteint. Rituel du jour : 10. Défi du jour : 15. Se peser : 10, une fois par semaine. Prendre ses mensurations : 30, une fois par mois.<br><br>Ce que tu manges, ton poids et tes centimètres ne changent <b>jamais</b> tes points.</p></details></section>
   <section class="card"><div class="two" style="text-align:center"><div><div class="emo">🔥</div><h2>${plural(L.streak(S, today()), 'jour')}</h2><small>de suite (record : ${fr(L.bestStreak(S))})</small></div><div><div class="emo">🗓️</div><h2>${plural(L.activeDays(S).length, 'jour')}</h2><small>au total, jamais perdus</small></div></div></section>
   <section class="card"><h2>Ma courbe de poids</h2>
     ${ws.length > 1 ? chart(ws, S.profile.goal) : `<p>Ton premier point : <b>${fr(ws[0].kg, 1)} kg</b>. La courbe apparaîtra à ta prochaine pesée.</p>`}
@@ -659,6 +666,12 @@ const A = {
   'del-weight': (v) => { const w = S.weights.find((x) => x.d === v); if (S.weights.length < 2 || !w) return; S.weights = S.weights.filter((x) => x !== w); commit('Pesée retirée.', () => { S.weights = S.weights.filter((x) => x.d !== w.d).concat(w); commit(); }); },
   sport: sportSheet, weigh: weighSheet, measure: measureSheet,
   steps: () => { if (tab === 'accueil') day = today(); stepsSheet(); },
+  ritual: (k) => {
+    const d = today(), r = { ...S.rituals[d] };
+    if (r[k]) delete r[k]; else r[k] = true;
+    if (Object.keys(r).length) S.rituals[d] = r; else delete S.rituals[d];
+    commit(r[k] ? `${L.RITUALS[k].label} : fait ! +10 points` : 'Décoché.');
+  },
   'go-day': (v) => { day = v; render(); },
   'del-steps': () => { const d = day, n = S.steps[d]; delete S.steps[d]; close(); commit('Pas retirés.', () => { S.steps[d] = n; commit(); }); },
   'corps-day': (v) => { corpsDay = L.sortedMeasures(S)[v]?.d; render(); },

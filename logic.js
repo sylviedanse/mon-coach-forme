@@ -153,9 +153,15 @@ export const magnify = (start, now, by) => Object.fromEntries(Object.keys(now).m
 export const MAX_STEPS = 100000;
 export const stepGoalDays = (s) => Object.values(s.steps).filter((n) => n >= s.stepGoal).length;
 
+/* ---------- Rituels à cocher chaque jour ---------- */
+export const RITUALS = {
+  vacuum: { label: 'Stomach vacuum', emoji: '🌬️' },
+};
+const ritualCount = (s) => Object.values(s.rituals).reduce((a, r) => a + Object.keys(r).length, 0);
+
 /* ---------- Jeu : seules les actions comptent, jamais les calories ni les kilos ---------- */
 export function activeDays(s) {
-  return [...new Set([...s.meals, ...s.sports, ...s.weights, ...s.measures].map((x) => x.d).concat(Object.keys(s.challenges), Object.keys(s.steps)))].sort();
+  return [...new Set([...s.meals, ...s.sports, ...s.weights, ...s.measures].map((x) => x.d).concat(Object.keys(s.challenges), Object.keys(s.steps), Object.keys(s.rituals)))].sort();
 }
 export function streak(s, today) {
   const set = new Set(activeDays(s));
@@ -178,7 +184,7 @@ export function xp(s) {
   const count = {};
   for (const m of s.meals) count[m.d] = (count[m.d] || 0) + 1;
   const meals = Object.values(count).reduce((a, n) => a + Math.min(3, n) * 10, 0);
-  return meals + new Set(s.sports.map((x) => x.d)).size * 20 + Object.keys(s.challenges).length * 15 + weeklyWeighIns(s) * 10 + monthlyMeasures(s) * 30 + (Object.keys(s.steps).length + stepGoalDays(s)) * 10;
+  return meals + new Set(s.sports.map((x) => x.d)).size * 20 + Object.keys(s.challenges).length * 15 + weeklyWeighIns(s) * 10 + monthlyMeasures(s) * 30 + (Object.keys(s.steps).length + stepGoalDays(s) + ritualCount(s)) * 10;
 }
 export const LEVELS = ['Œuf curieux', 'Oisillon', 'Petite plume', 'Apprentie voltigeuse', 'Ara des plages', 'Reine de la samba', 'Aventurière', 'Exploratrice', 'Grande voyageuse', 'Légende du carnaval'];
 const need = (l) => 30 * (l - 1) * l;
@@ -256,7 +262,7 @@ export function search(foods, q) {
 }
 
 /* ---------- Données et sauvegarde ---------- */
-export const emptyState = () => ({ app: 'mon-coach-forme', v: 1, profile: null, weights: [], measures: [], meals: [], sports: [], challenges: {}, steps: {}, stepGoal: 7000, foods: [], badges: {}, level: 1, lastExport: null });
+export const emptyState = () => ({ app: 'mon-coach-forme', v: 1, profile: null, weights: [], measures: [], meals: [], sports: [], challenges: {}, steps: {}, stepGoal: 7000, rituals: {}, foods: [], badges: {}, level: 1, lastExport: null });
 export const uid = () => Math.random().toString(36).slice(2, 10);
 
 /** Relit une sauvegarde en ne gardant que ce qui est valide. Lève une erreur claire sinon. */
@@ -294,6 +300,10 @@ export function restore(text) {
     .map((f) => ({ name: str(f.name), portion: str(f.portion), kcal: Math.round(f.kcal), e: '⭐', mine: true }));
   for (const d of Object.keys(r.challenges || {})) if (isDay(d)) s.challenges[d] = true;
   for (const [d, n] of Object.entries(r.steps || {})) if (isDay(d) && num(n, 1, MAX_STEPS)) s.steps[d] = Math.round(n);
+  for (const [d, x] of Object.entries(r.rituals || {})) {
+    const done = Object.fromEntries(Object.keys(RITUALS).filter((k) => x?.[k] === true).map((k) => [k, true]));
+    if (isDay(d) && Object.keys(done).length) s.rituals[d] = done;
+  }
   if (num(r.stepGoal, 1000, 50000)) s.stepGoal = Math.round(r.stepGoal);
   for (const b of BADGES) if (isDay(r.badges?.[b.id])) s.badges[b.id] = r.badges[b.id];
   s.lastExport = isDay(r.lastExport) ? r.lastExport : null;
