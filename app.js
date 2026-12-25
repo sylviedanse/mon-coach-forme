@@ -807,12 +807,12 @@ function discovery(back = 0) {
 function intro() {
   if ($('#intro')) return;
   const store = (box, k, v) => { try { const old = box().getItem(KEY + k); box().setItem(KEY + k, v); return old; } catch { return v; } };
-  // Première ouverture du jour : on attend un appui, pour laisser le temps de lire.
-  const read = !!S.profile && store(() => localStorage, '-info', today()) !== today();
+  const first = !!S.profile && store(() => localStorage, '-info', today()) !== today();
   const reloaded = store(() => sessionStorage, '-intro', '1') === '1';
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (!read && (reloaded || calm)) return;
+  if (!first && (reloaded || calm)) return;
   const info = S.profile && savoirDuJour(L.dayNumber(today()));
+  const read = !!info; // la découverte reste affichée jusqu'à ce qu'on la touche
   const cols = ['#FF4F5E', '#FF8A1F', '#FFC61A', '#2FD07F', '#1E8BFF', '#9B5CFF', '#FF4FA3'];
   const el = document.createElement('div');
   el.id = 'intro';
@@ -824,7 +824,7 @@ function intro() {
     <div class="confetti">${Array.from({ length: 36 }, (_, i) => `<i style="left:${Math.random() * 100}%;background:${cols[i % 7]};animation-delay:${Math.random() * 0.8}s;--x:${Math.random() * 120 - 60}px"></i>`).join('')}</div>`;
   document.body.append(el);
   const leave = () => { if (el.classList.contains('bye')) return; el.classList.add('bye'); setTimeout(() => el.remove(), 450); };
-  el.addEventListener('click', e => { if (!read || !e.target.closest('.savoir')) leave(); }); // toucher l'écran pour passer, sauf sur le texte à lire
+  el.addEventListener('click', e => { if (!read || e.target.closest('.savoir, .btn')) leave(); });
   if (read) $('.btn', el).focus({ preventScroll: true }); else setTimeout(leave, 2200);
 }
 
