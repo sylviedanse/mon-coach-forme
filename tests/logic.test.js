@@ -115,3 +115,14 @@ test('une ancienne sauvegarde sans prénom ni mensurations reste lisible', () =>
   const s = mk(); delete s.measures; delete s.profile.name;
   const r = L.restore(JSON.stringify(s)); assert.deepEqual(r.measures, []); assert.equal(r.profile.name, '');
 });
+
+test('pas : objectif 7 000, points, relecture', () => {
+  const s = mk(), x0 = L.xp(s);
+  assert.equal(s.stepGoal, 7000);
+  s.steps = { [T]: 6999, '2026-06-14': 7000 };
+  assert.equal(L.stepGoalDays(s), 1); assert.equal(L.xp(s) - x0, 30);
+  assert.equal(L.plan(s, T).budget, L.plan(mk(), T).budget);
+  s.steps['2026-06-13'] = -5; s.steps.x = 10;
+  const r = L.restore(JSON.stringify(s)); assert.equal(Object.keys(r.steps).length, 2);
+  delete s.steps; delete s.stepGoal; assert.equal(L.restore(JSON.stringify(s)).stepGoal, 7000);
+});

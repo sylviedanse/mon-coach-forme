@@ -108,6 +108,7 @@ function home() {
     <button class="link" data-a="explain">Comment c'est calculé ?</button>
   </section>
   <div class="two"><button class="btn go" data-a="food"><span class="emo">🍽️</span>J'ai mangé</button><button class="btn go" data-a="tab" data-v="sport"><span class="emo">👟</span>J'ai bougé</button></div>
+  ${stepsCard(t)}
   <section class="card defi ${done ? 'done' : ''}"><div class="row"><span class="emo">${de}</span><div class="grow"><small>Petit défi du jour</small><h2>${dt}</h2></div></div>
     ${done ? '<p><b>Réussi, bravo !</b> Un nouveau défi arrive demain.</p>' : '<button class="btn" data-a="defi">C\'est fait ! +15 points</button>'}</section>
   ${S.profile.name ? '' : `<section class="card"><div class="row"><span class="emo">👋</span><h2 class="grow">Comment t'appelles-tu ?</h2></div><button class="btn" data-a="onboard">Ajouter mon prénom</button></section>`}
@@ -131,10 +132,34 @@ function meals() {
   <section class="card"><div class="between"><h2>Total</h2><h2>${fr(T.eaten)} calories</h2></div></section>`;
 }
 
+function stepsCard(d) {
+  const n = S.steps[d], g = S.stepGoal, ok = n >= g;
+  return `<section class="card"><div class="row"><span class="emo">👣</span><div class="grow"><h2>${n ? `${fr(n)} pas` : 'Mes pas'}</h2><small>objectif : ${fr(g)}</small></div>${ok ? '<span class="emo">🎉</span>' : ''}</div>
+    <div class="bar xp" role="img" aria-label="${fr(n || 0)} pas sur ${fr(g)}"><i style="width:${Math.min(100, ((n || 0) / g) * 100)}%"></i></div>
+    ${n ? `<p>${ok ? '<b>Objectif atteint, bravo !</b>' : `Encore ${fr(g - n)} pour l'objectif. Chaque pas compte déjà !`}</p>` : ''}
+    <button class="btn" data-a="steps">${n ? 'Mettre à jour' : 'Noter mes pas'}</button></section>`;
+}
+function weekSteps() {
+  const days = Array.from({ length: 7 }, (_, i) => L.addDays(day, i - 6)), g = S.stepGoal;
+  if (!days.some((d) => S.steps[d])) return '';
+  const top = Math.max(g, ...days.map((d) => S.steps[d] || 0)) * 1.05;
+  return `<section class="card"><h2>Mes pas sur 7 jours</h2><div class="week"><div class="goal" style="bottom:${(g / top) * 120 + 28}px"><span>${fr(g)}</span></div>${days.map((d) => { const n = S.steps[d] || 0; return `<button data-a="go-day" data-v="${d}" aria-label="${esc(dayLabel(d))} : ${n ? `${fr(n)} pas` : 'non noté'}"><i style="height:${(n / top) * 120}px"></i><span>${n >= g ? '⭐' : L.fromKey(d).toLocaleDateString('fr-FR', { weekday: 'narrow' })}</span></button>`; }).join('')}</div><p class="soft">⭐ = objectif atteint. Touche un jour pour le voir.</p></section>`;
+}
+function stepsSheet() {
+  open(`Mes pas : ${esc(dayLabel(day).toLowerCase())}`, `<form data-f="steps" novalidate>
+    <p>Ouvre <b>Samsung Health</b>, regarde ton nombre de pas et recopie-le ici. Tu peux le mettre à jour autant de fois que tu veux.</p>
+    ${field('steps', 'Mon total de la journée', 'pas', S.steps[day] || '', 'numeric')}
+    ${field('goal', 'Mon objectif par jour', 'pas', S.stepGoal, 'numeric')}
+    <p class="note">Les pas ne changent pas ton repère de calories : tes gestes du quotidien y sont déjà comptés. Pour une vraie balade, ajoute l'activité <b>Marche</b>.</p>
+    <button class="btn go">Enregistrer</button>
+    ${S.steps[day] ? '<button type="button" class="link" data-a="del-steps">Retirer les pas de ce jour</button>' : ''}</form>`);
+}
+
 function sport() {
   const T = L.dayTotals(S, day);
   return `<h1>Je bouge</h1>${dayNav()}
   <div class="sports">${Object.entries(L.SPORTS).map(([id, s]) => `<button class="btn" data-a="sport" data-v="${id}"><span class="emo">${s.emoji}</span>${s.label}</button>`).join('')}</div>
+  ${stepsCard(day)}${weekSteps()}
   <section class="card"><h2>Mes activités</h2>
   ${T.sports.length ? `<div class="list">${T.sports.map((m) => `<div class="item"><span class="emo">${L.SPORTS[m.type].emoji}</span><span class="grow">${L.SPORTS[m.type].label}<small>${fr(m.min)} min, ${L.INTENSITY[m.int].label.toLowerCase()}, environ ${fr(m.kcal)} dépensées</small></span><span class="k">+${fr(L.sportBonus(m.kcal))}</span><button class="icon plain" data-a="del-sport" data-v="${m.id}" aria-label="Retirer ${L.SPORTS[m.type].label}">✕</button></div>`).join('')}</div>` : '<p>Choisis une activité juste au-dessus. Même 5 minutes comptent !</p>'}
   <p class="note"><b>Pourquoi seulement la moitié ?</b> Les calories du sport sont souvent surestimées. J'en ajoute donc la moitié à ton repère du jour, par prudence.</p></section>`;
@@ -166,7 +191,7 @@ function game() {
   <section class="card"><div class="row"><div class="medal">${v.l}</div><div class="grow"><small>Niveau ${v.l}</small><h2>${v.name}</h2></div></div>
     <div class="bar xp" role="img" aria-label="${Math.round(v.pct * 100)} % du niveau"><i style="width:${v.pct * 100}%"></i></div>
     <p>Encore <b>${fr(v.to - pts)} points</b> avant le niveau ${v.l + 1}.</p>
-    <details><summary>Comment gagner des points ?</summary><p>Noter un repas : 10 points (jusqu'à 3 par jour). Bouger : 20 par jour. Défi du jour : 15. Se peser : 10, une fois par semaine. Prendre ses mensurations : 30, une fois par mois.<br><br>Ce que tu manges, ton poids et tes centimètres ne changent <b>jamais</b> tes points.</p></details></section>
+    <details><summary>Comment gagner des points ?</summary><p>Noter un repas : 10 points (jusqu'à 3 par jour). Bouger : 20 par jour. Noter tes pas : 10, et 10 de plus si l'objectif est atteint. Défi du jour : 15. Se peser : 10, une fois par semaine. Prendre ses mensurations : 30, une fois par mois.<br><br>Ce que tu manges, ton poids et tes centimètres ne changent <b>jamais</b> tes points.</p></details></section>
   <section class="card"><div class="two" style="text-align:center"><div><div class="emo">🔥</div><h2>${plural(L.streak(S, today()), 'jour')}</h2><small>de suite (record : ${fr(L.bestStreak(S))})</small></div><div><div class="emo">🗓️</div><h2>${plural(L.activeDays(S).length, 'jour')}</h2><small>au total, jamais perdus</small></div></div></section>
   <section class="card"><h2>Ma courbe de poids</h2>
     ${ws.length > 1 ? chart(ws, S.profile.goal) : `<p>Ton premier point : <b>${fr(ws[0].kg, 1)} kg</b>. La courbe apparaîtra à ta prochaine pesée.</p>`}
@@ -633,6 +658,9 @@ const A = {
   'del-sport': (v) => removeFrom('sports', v),
   'del-weight': (v) => { const w = S.weights.find((x) => x.d === v); if (S.weights.length < 2 || !w) return; S.weights = S.weights.filter((x) => x !== w); commit('Pesée retirée.', () => { S.weights = S.weights.filter((x) => x.d !== w.d).concat(w); commit(); }); },
   sport: sportSheet, weigh: weighSheet, measure: measureSheet,
+  steps: () => { if (tab === 'accueil') day = today(); stepsSheet(); },
+  'go-day': (v) => { day = v; render(); },
+  'del-steps': () => { const d = day, n = S.steps[d]; delete S.steps[d]; close(); commit('Pas retirés.', () => { S.steps[d] = n; commit(); }); },
   'corps-day': (v) => { corpsDay = L.sortedMeasures(S)[v]?.d; render(); },
   loupe: () => { loupe = !loupe; render(); },
   'del-measure': (v) => { const m = S.measures.find((x) => x.d === v); if (!m) return; S.measures = S.measures.filter((x) => x !== m); commit('Mesure retirée.', () => { S.measures = S.measures.filter((x) => x.d !== m.d).concat(m); commit(); }); },
@@ -655,6 +683,14 @@ const F = {
     addMeal({ slot: f.elements.slot.value, name: p.name, info: `${fr(g)} g ou ml`, kcal, scan: true });
   },
   code: (f) => { const c = f.elements.code.value.replace(/\D/g, ''); if (showErrors(f, L.validBarcode(c) ? {} : { code: 'Vérifie les chiffres : il en faut 8, 12 ou 13, et l\'un d\'eux semble faux.' })) lookup(c); },
+  steps: (f) => {
+    const whole = (x) => num(x.value.replace(/[.,\s]/g, '')), n = whole(f.elements.steps), g = whole(f.elements.goal), e = {};
+    if (!(n >= 1 && n <= L.MAX_STEPS)) e.steps = 'Indique ton nombre de pas, par exemple 4 500.';
+    if (!(g >= 1000 && g <= 50000)) e.goal = 'Choisis un objectif entre 1 000 et 50 000.';
+    if (!showErrors(f, e)) return;
+    S.steps[day] = Math.round(n); S.stepGoal = Math.round(g); close();
+    commit(n >= g ? 'Objectif de pas atteint, bravo !' : `${fr(n)} pas notés, bravo !`);
+  },
   sport: (f) => {
     const min = num(f.elements.min.value), int = Number(f.elements.int.value), type = f.dataset.type;
     if (!showErrors(f, min >= 1 && min <= 600 ? {} : { min: 'Indique une durée entre 1 et 600 minutes.' })) return;

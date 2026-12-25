@@ -169,6 +169,14 @@ details summary { min-height: 44px; display: flex; align-items: center; cursor: 
 .dot { width: 18px; height: 18px; border-radius: 50%; border: 3px solid var(--ink); flex: none; }
 .diff { min-width: 74px; text-align: right; }
 
+/* Pas */
+.week { position: relative; height: 150px; display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; padding-right: 44px; }
+.week button { background: none; border: 0; padding: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+.week i { width: 100%; max-width: 24px; background: #1F8F58; border-radius: 4px 4px 0 0; }
+.week button span { height: 28px; line-height: 28px; font-size: 15px; width: 100%; border-top: 2px solid var(--line); text-transform: uppercase; }
+.week .goal { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--soft); pointer-events: none; }
+.week .goal span { position: absolute; right: 0; top: -22px; font-size: 14px; color: var(--soft); }
+
 @keyframes sway { from { transform: rotate(-3deg); } to { transform: rotate(4deg); } }
 @keyframes pop2 { from { transform: scale(.92); } }
 @keyframes bob { 50% { transform: translateY(-6px) rotate(1.5deg); } }
