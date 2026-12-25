@@ -19,7 +19,7 @@ Une petite application en français, à installer sur l'écran d'accueil, pour p
 
 - `data.js` : aliments, phrases et défis.
 - `logic.js` : calculs et règles du jeu. Tests : `npm test`.
-- `app.js`, `style.css`, `toucan.js` : écrans et dessins.
+- `app.js`, `style.css`, `ara.js`, `mannequin.js` : écrans et dessins.
 - Après chaque changement, augmenter `VERSION` dans `sw.js` pour que les téléphones reçoivent la mise à jour.
 
 Données produits : [Open Food Facts](https://world.openfoodfacts.org) (ODbL). Autres licences dans `LICENCES.txt`.

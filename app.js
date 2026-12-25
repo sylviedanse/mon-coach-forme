@@ -1,6 +1,7 @@
 import * as L from './logic.js';
 import { FOODS, PHRASES, DEFIS } from './data.js';
-import { toucan } from './toucan.js';
+import { ara } from './ara.js';
+import { mannequin } from './mannequin.js';
 
 const KEY = 'mon-coach-forme';
 const $ = (q, el = document) => el.querySelector(q);
@@ -37,6 +38,7 @@ function commit(message, undo) {
 }
 
 const today = () => L.dayKey();
+let corpsDay = null, loupe = true;
 let tab = 'accueil', day = today(), shownDay = today();
 let installEvent = null;
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -54,13 +56,18 @@ function render() {
   $('#nav').hidden = !ready;
   document.body.dataset.tab = ready ? tab : 'accueil';
   if (!ready) { $('#app').innerHTML = welcome(); return; }
-  $('#nav').innerHTML = TABS.map(([id, e, t]) => `<button data-a="tab" data-v="${id}" ${id === tab ? 'aria-current="page"' : ''}><span>${e}</span>${t}</button>`).join('');
-  $('#app').innerHTML = { accueil: home, repas: meals, sport: sport, jeu: game, profil: profile }[tab]();
+  $('#nav').innerHTML = TABS.map(([id, e, t]) => `<button data-a="tab" data-v="${id}" ${id === (tab === 'corps' ? 'jeu' : tab) ? 'aria-current="page"' : ''}><span>${e}</span>${t}</button>`).join('');
+  $('#app').innerHTML = { accueil: home, repas: meals, sport: sport, jeu: game, corps, profil: profile }[tab]();
 }
 
-const cloud = '<svg class="cloud" viewBox="0 0 84 40"><path d="M16 36a12 12 0 0 1 2-24 18 18 0 0 1 34-4 14 14 0 0 1 16 28Z" fill="#fff" stroke="#1E2A4A" stroke-width="3"/></svg>';
-const hills = '<svg class="hills" viewBox="0 0 400 96" preserveAspectRatio="none" aria-hidden="true"><path d="M0 50C70 0 130 20 190 48S330 10 400 40V96H0Z" fill="#35B777" stroke="#1E2A4A" stroke-width="3" vector-effect="non-scaling-stroke"/><path d="M0 76C90 40 160 60 240 74S350 60 400 66V96H0Z" fill="#8CDD6A" stroke="#1E2A4A" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>';
-const scene = (text) => `<div class="scene"><div class="sun"></div>${cloud}${hills}${toucan()}<p class="bubble">${text}</p></div>`;
+const rio = `<svg class="rio" viewBox="0 0 400 230" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs><linearGradient id="soir" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5B1FA8"/><stop offset=".45" stop-color="#F0388F"/><stop offset=".8" stop-color="#FF9A3D"/></linearGradient></defs>
+<rect width="400" height="230" fill="url(#soir)"/><circle class="sun" cx="318" cy="120" r="46" fill="#FFE27A"/>
+<path d="M0 172C30 160 44 128 70 126S112 160 150 168L214 172C228 160 236 92 262 90S296 156 312 166C334 150 350 142 366 146S392 164 400 168V230H0Z" fill="#4A1D86"/>
+<path d="M0 182H400V230H0Z" fill="#14A5B8"/><path d="M20 192h50M120 198h70M260 191h44M330 200h50" stroke="#FFE27A" stroke-width="3" stroke-linecap="round" opacity=".7"/>
+<path d="M0 206C80 194 150 210 220 204S340 196 400 204V230H0Z" fill="#FFC61A"/>
+<g fill="none" stroke="#FFC61A" stroke-width="2"><path d="M0 14Q100 50 200 16T400 14"/></g>
+${Array.from({ length: 13 }, (_, i) => { const x = 14 + i * 31, y = 15 + Math.sin(((x % 200) / 200) * Math.PI) * (x < 200 ? 16 : -1); return `<path d="M${x - 9} ${y}h18l-9 17Z" fill="${['#2FD07F', '#FFC61A', '#1E8BFF', '#FF4F5E'][i % 4]}"/>`; }).join('')}</svg>`;
+const scene = (text) => `<div class="scene">${rio}${ara()}<p class="bubble">${text}</p></div>`;
 
 const installCard = () => standalone() ? '' : `<section class="card"><div class="row"><span class="emo">📲</span><h2 class="grow">Mets-moi sur ton écran d'accueil</h2></div>
   <p>${isIOS && S.profile ? "Sur iPhone, l'application installée repart de zéro : fais d'abord une sauvegarde, tu la reprendras ensuite." : isIOS ? "Fais-le <b>avant de commencer</b> : sur iPhone, l'application installée a ses propres données, séparées de Safari." : "Tu l'ouvriras comme une vraie application, même sans internet."}</p>
@@ -86,7 +93,8 @@ function home() {
   const [de, dt] = DEFIS[n % DEFIS.length], done = S.challenges[t];
   const late = new Date().getHours() >= 20 && T.meals.length && T.eaten < p.base * 0.6;
   const stale = L.activeDays(S).length >= 7 && (!S.lastExport || L.dayNumber(t) - L.dayNumber(S.lastExport) >= 30);
-  return `<div class="top">
+  return `<h1>Olá${S.profile.name ? `, ${esc(S.profile.name)}` : ''} !</h1>
+  <div class="top">
     <button class="chip" data-a="tab" data-v="jeu"><span class="emo">🔥</span><span><b>${plural(st, 'jour')}</b><small>de suite</small></span></button>
     <button class="chip" data-a="tab" data-v="jeu"><span class="emo">⭐</span><span><b>Niveau ${lvl.l}</b><small>${fr(L.xp(S))} points</small></span></button>
   </div>
@@ -102,6 +110,8 @@ function home() {
   <div class="two"><button class="btn go" data-a="food"><span class="emo">🍽️</span>J'ai mangé</button><button class="btn go" data-a="tab" data-v="sport"><span class="emo">👟</span>J'ai bougé</button></div>
   <section class="card defi ${done ? 'done' : ''}"><div class="row"><span class="emo">${de}</span><div class="grow"><small>Petit défi du jour</small><h2>${dt}</h2></div></div>
     ${done ? '<p><b>Réussi, bravo !</b> Un nouveau défi arrive demain.</p>' : '<button class="btn" data-a="defi">C\'est fait ! +15 points</button>'}</section>
+  ${S.profile.name ? '' : `<section class="card"><div class="row"><span class="emo">👋</span><h2 class="grow">Comment t'appelles-tu ?</h2></div><button class="btn" data-a="onboard">Ajouter mon prénom</button></section>`}
+  ${measureCard()}
   ${stale ? `<section class="card"><div class="row"><span class="emo">🗝️</span><p class="grow">Mets tes progrès à l'abri : une petite sauvegarde et c'est réglé.</p></div><button class="btn" data-a="export">Faire ma sauvegarde</button></section>` : ''}
   ${installCard()}`;
 }
@@ -146,17 +156,17 @@ function chart(ws, goal) {
   <line x1="${l}" x2="${W - r}" y1="${y(goal)}" y2="${y(goal)}" stroke="#53607F" stroke-width="1.5" stroke-dasharray="5 5"/><text x="${l + 4}" y="${y(goal) - 6}">objectif ${fr(goal, 1)}</text>
   <polyline points="${pts.map((p) => `${p.x},${p.y}`).join(' ')}" fill="none" stroke="#1F8F58" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
   <circle cx="${last.x}" cy="${last.y}" r="5" fill="#1F8F58" stroke="#FFFDF6" stroke-width="2"/>
-  <g class="cross" visibility="hidden"><line y1="${t}" y2="${H - b}" stroke="#1E2A4A"/><circle r="6" fill="#1F8F58" stroke="#FFFDF6" stroke-width="2"/></g>
+  <g class="cross" visibility="hidden"><line y1="${t}" y2="${H - b}" stroke="#1B1038"/><circle r="6" fill="#1F8F58" stroke="#FFFDF6" stroke-width="2"/></g>
   <text x="${l}" y="${H - 6}">${shortDate(ws[0].d)}</text><text x="${W - r}" y="${H - 6}" text-anchor="end">${shortDate(ws.at(-1).d)}</text></svg><div class="tip" hidden></div></div>`;
 }
 
 function game() {
   const pts = L.xp(S), v = L.level(pts), ws = L.sortedWeights(S), won = Object.keys(S.badges).length;
-  return `<h1>Mes progrès</h1>
+  return `<h1>Mes progrès</h1>${switcher()}
   <section class="card"><div class="row"><div class="medal">${v.l}</div><div class="grow"><small>Niveau ${v.l}</small><h2>${v.name}</h2></div></div>
     <div class="bar xp" role="img" aria-label="${Math.round(v.pct * 100)} % du niveau"><i style="width:${v.pct * 100}%"></i></div>
     <p>Encore <b>${fr(v.to - pts)} points</b> avant le niveau ${v.l + 1}.</p>
-    <details><summary>Comment gagner des points ?</summary><p>Noter un repas : 10 points (jusqu'à 3 par jour). Bouger : 20 par jour. Défi du jour : 15. Se peser : 10, une fois par semaine.<br><br>Ce que tu manges et ce que tu pèses ne changent <b>jamais</b> tes points.</p></details></section>
+    <details><summary>Comment gagner des points ?</summary><p>Noter un repas : 10 points (jusqu'à 3 par jour). Bouger : 20 par jour. Défi du jour : 15. Se peser : 10, une fois par semaine. Prendre ses mensurations : 30, une fois par mois.<br><br>Ce que tu manges, ton poids et tes centimètres ne changent <b>jamais</b> tes points.</p></details></section>
   <section class="card"><div class="two" style="text-align:center"><div><div class="emo">🔥</div><h2>${plural(L.streak(S, today()), 'jour')}</h2><small>de suite (record : ${fr(L.bestStreak(S))})</small></div><div><div class="emo">🗓️</div><h2>${plural(L.activeDays(S).length, 'jour')}</h2><small>au total, jamais perdus</small></div></div></section>
   <section class="card"><h2>Ma courbe de poids</h2>
     ${ws.length > 1 ? chart(ws, S.profile.goal) : `<p>Ton premier point : <b>${fr(ws[0].kg, 1)} kg</b>. La courbe apparaîtra à ta prochaine pesée.</p>`}
@@ -167,6 +177,70 @@ function game() {
     const [n, g] = b.v(S), ok = S.badges[b.id];
     return `<div class="badge ${ok ? 'won' : ''}"><span class="emo">${b.e}</span><b>${b.t}</b><small>${b.d}</small>${ok ? '<small><b>Gagné !</b></small>' : g > 1 ? `<small>${Math.min(n, g)} sur ${g}</small>` : ''}</div>`;
   }).join('')}</div></section>`;
+}
+
+const switcher = () => `<div class="switch"><button data-a="tab" data-v="jeu" ${tab === 'jeu' ? 'aria-current="page"' : ''}>🏆 Badges et poids</button><button data-a="tab" data-v="corps" ${tab === 'corps' ? 'aria-current="page"' : ''}>📏 Ma silhouette</button></div>`;
+
+function measureCard() {
+  const m = L.measureStatus(S, today());
+  if (!m.due) return '';
+  return `<section class="card"><div class="row"><span class="emo">📏</span><div class="grow"><h2>${m.first ? 'Mes mensurations de départ' : 'Le rendez-vous du mois'}</h2><p>${m.first ? 'Note-les une fois : ton mannequin montrera ensuite le chemin parcouru.' : 'Quand tu veux, reprends tes mensurations et regarde ton mannequin.'}</p></div></div><button class="btn" data-a="${m.first ? 'measure' : 'tab'}" data-v="corps">C'est parti</button></section>`;
+}
+
+const cmDiff = (n) => (Math.abs(n) < 0.05 ? 'pareil' : `${n > 0 ? '+' : '−'}${fr(Math.abs(n), 1)} cm`);
+function corps() {
+  const all = L.sortedMeasures(S), st = L.measureStatus(S, today());
+  const head = `<h1>Ma silhouette</h1>${switcher()}`;
+  if (!all.length) return `${head}<section class="card"><div class="row"><span class="emo">📏</span><h2 class="grow">Mon point de départ</h2></div>
+    <p>Prends un mètre de couture et note tes tours : bras, poitrine, taille, hanches, cuisse et mollet. Je t'explique où le placer.</p>
+    <p>Un mannequin sera dessiné avec tes mesures. Une fois par mois, tu recommences et tu vois l'évolution.</p>
+    <p class="note">La balance ne dit pas tout : en perdant du gras et en gagnant du muscle, ton poids peut stagner alors que ta silhouette change.</p>
+    <button class="btn go" data-a="measure">Noter mes mensurations</button></section>`;
+  if (!all.some((m) => m.d === corpsDay)) corpsDay = all.at(-1).d;
+  const i = all.findIndex((m) => m.d === corpsDay), start = L.startMeasures(S), now = L.measuresAt(S, corpsDay);
+  const cm = S.profile.height, kg0 = L.sortedWeights(S)[0].kg;
+  const seenStart = Object.fromEntries(Object.keys(now).map((k) => [k, start[k]]));
+  const full = L.fillMeasures(seenStart, cm, kg0), cur = L.fillMeasures(now, cm, kg0);
+  const moved = i > 0, ids = Object.keys(L.MEASURES).filter((k) => now[k]);
+  const total = ids.reduce((a, k) => a + now[k] - start[k], 0);
+  const colors = Object.fromEntries(Object.entries(L.MEASURES).map(([k, m]) => [k, m.c]));
+  return `${head}
+  <section class="card"><div class="between"><button class="icon" data-a="corps-day" data-v="${i - 1}" aria-label="Mesure précédente" ${i === 0 ? 'disabled' : ''}>◀</button><div style="text-align:center"><h2>${i === 0 ? 'Départ' : `Mesure ${i + 1}`}</h2><small>${esc(L.fromKey(corpsDay).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }))}</small></div><button class="icon" data-a="corps-day" data-v="${i + 1}" aria-label="Mesure suivante" ${i === all.length - 1 ? 'disabled' : ''}>▶</button></div>
+    ${mannequin(moved && loupe ? L.magnify(full, cur, 3) : cur, moved ? full : null, cm, colors)}
+    ${moved ? `<p style="text-align:center"><span class="dash"></span> ma silhouette de départ</p>
+    <button class="btn" data-a="loupe" aria-pressed="${loupe}">${loupe ? '🔍 Loupe : changements × 3' : '📐 Taille réelle'}</button>
+    <p class="soft">${loupe ? 'Les changements sont grossis 3 fois pour bien les voir. Touche le bouton pour la taille réelle.' : 'Le dessin suit tes vraies mesures. Touche le bouton pour grossir les changements.'}</p>` : '<p class="soft" style="text-align:center">À ta prochaine mesure, tu verras les deux silhouettes ensemble.</p>'}
+  </section>
+  <section class="card"><h2>${moved ? 'Depuis le départ' : 'Mes mesures'}</h2>
+    ${moved ? `<div class="result"><b>${cmDiff(total)}</b><br>en additionnant toutes les zones</div>` : ''}
+    <div class="list">${ids.map((k) => `<div class="item"><i class="dot" style="background:${colors[k]}"></i><span class="grow">${L.MEASURES[k].label}<small>${moved ? `départ : ${fr(start[k], 1)} cm` : ''}</small></span><span class="k">${fr(now[k], 1)} cm</span>${moved ? `<span class="k diff">${cmDiff(now[k] - start[k])}</span>` : ''}</div>`).join('')}</div>
+    ${ids.length < 6 ? '<p class="soft">Les zones non mesurées sont dessinées avec une taille moyenne et ne bougent pas.</p>' : ''}
+    <p class="note">Un tour qui baisse vient souvent d'une perte de gras, un tour qui monte parfois du muscle. L'eau et la position du mètre jouent aussi : 1 cm d'écart est normal.</p>
+    <p>${st.due ? "C'est le bon moment pour reprendre tes mesures." : `Prochain rendez-vous dans <b>${plural(st.wait, 'jour')}</b>.`}</p>
+    <button class="btn go" data-a="measure">${all.at(-1).d === today() ? "Corriger mes mesures d'aujourd'hui" : 'Noter mes nouvelles mesures'}</button>
+    <button class="link" data-a="del-measure" data-v="${corpsDay}">Retirer cette mesure</button></section>`;
+}
+
+function measureSheet() {
+  const at = S.measures.find((m) => m.d === today())?.v || {}, last = L.measuresAt(S, today());
+  open(S.measures.length ? 'Mes mesures du mois' : 'Mes mensurations de départ', `<form data-f="measure" novalidate>
+    <p class="note">Sur la peau ou un vêtement fin, sans serrer le mètre. Le matin, c'est l'idéal. Laisse vide ce que tu ne veux pas mesurer.</p>
+    ${Object.entries(L.MEASURES).map(([k, m]) => field(k, `Tour de ${m.label.toLowerCase()}`, 'cm', fmtIn(at[k]), 'decimal', m.help + (last[k] && !at[k] ? ` La dernière fois : ${fr(last[k], 1)} cm.` : ''))).join('')}
+    <p class="err" id="all-err" role="alert"></p><button class="btn go">Enregistrer</button></form>`);
+}
+function submitMeasure(f) {
+  const v = {}, e = {};
+  for (const [k, m] of Object.entries(L.MEASURES)) {
+    const raw = f.elements[k].value.trim();
+    if (!raw) continue;
+    const n = num(raw);
+    if (n >= m.min && n <= m.max) v[k] = Math.round(n * 10) / 10; else e[k] = `Indique un nombre entre ${m.min} et ${m.max} cm.`;
+  }
+  if (!Object.keys(e).length && !Object.keys(v).length) e.all = 'Remplis au moins une mesure.';
+  if (!showErrors(f, e)) return;
+  S.measures = S.measures.filter((m) => m.d !== today()).concat({ d: today(), v });
+  corpsDay = today(); tab = 'corps'; close(); scrollTo(0, 0);
+  commit('Mesures enregistrées, bravo !');
 }
 
 function planText(p) {
@@ -181,7 +255,7 @@ function profile() {
   return `<h1>Mon profil</h1>
   <section class="card" style="text-align:center"><small>Mon repère par jour</small><div class="big">${fr(p.budget)}</div><h2>calories</h2><p>${planText(p)}</p><button class="btn" data-a="explain">Explique-moi le calcul</button></section>
   <section class="card"><h2>Mes infos</h2><div class="list">
-    ${[['Âge', `${L.ageOn(P, today())} ans`], ['Taille', `${fr(P.height)} cm`], ['Poids actuel', `${fr(p.kg, 1)} kg`], ['Objectif', `${fr(P.goal, 1)} kg`], ['Mes journées', L.ACTIVITY[P.activity].label]].map(([a, b]) => `<div class="item"><span class="grow">${a}</span><span class="k">${b}</span></div>`).join('')}</div>
+    ${[['Prénom', esc(P.name || 'à ajouter')], ['Âge', `${L.ageOn(P, today())} ans`], ['Taille', `${fr(P.height)} cm`], ['Poids actuel', `${fr(p.kg, 1)} kg`], ['Objectif', `${fr(P.goal, 1)} kg`], ['Mes journées', L.ACTIVITY[P.activity].label]].map(([a, b]) => `<div class="item"><span class="grow">${a}</span><span class="k">${b}</span></div>`).join('')}</div>
     <button class="btn go" data-a="onboard">Modifier</button></section>
   <section class="card"><h2>Ma sauvegarde</h2><p>Tes données sont seulement sur ce téléphone. Si tu le perds ou si tu effaces l'application, elles disparaissent. Fais une sauvegarde de temps en temps et garde le fichier dans un endroit privé.</p>
     <p class="soft">${S.lastExport ? `Dernière sauvegarde : ${esc(dayLabel(S.lastExport).toLowerCase())}.` : 'Aucune sauvegarde pour le moment.'}</p>
@@ -209,23 +283,23 @@ sheet.addEventListener('close', () => { if (sheet.open) return; if (onClose) { o
 sheet.addEventListener('click', (e) => { if (e.target === sheet) close(); });
 
 let toastTimer;
-function toast(text, undo) {
+function toast(text, undo, label = 'Annuler') {
   const el = $('#toast');
   el.innerHTML = `<span>${esc(text)}</span>`;
-  if (undo) { const b = document.createElement('button'); b.textContent = 'Annuler'; b.onclick = () => { el.classList.remove('on'); undo(); }; el.append(b); }
+  if (undo) { const b = document.createElement('button'); b.textContent = label; b.onclick = () => { el.classList.remove('on'); undo(); }; el.append(b); }
   el.classList.add('on');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('on'), undo ? 6000 : 3500);
+  toastTimer = setTimeout(() => el.classList.remove('on'), label === 'Voir' ? 30000 : undo ? 6000 : 3500);
 }
 
 const hideToast = () => $('#toast').classList.remove('on');
 
 function party(won, up) {
   hideToast();
-  const v = L.level(L.xp(S)), cols = ['#FFB81C', '#FF8378', '#5BD08F', '#4CCBEB', '#7FA8FF'];
+  const v = L.level(L.xp(S)), cols = ['#FFC61A', '#FF4FA3', '#2FD07F', '#1E8BFF', '#FF8A1F'];
   open(up ? `Niveau ${v.l} !` : won.length > 1 ? 'Nouveaux badges !' : 'Nouveau badge !', `
     <div class="confetti">${Array.from({ length: 44 }, (_, i) => `<i style="left:${Math.random() * 100}%;background:${cols[i % 5]};animation-delay:${Math.random() * 0.7}s;--x:${Math.random() * 120 - 60}px"></i>`).join('')}</div>
-    <div class="stack party-box">${toucan('party')}
+    <div class="stack party-box">${ara('party')}
     ${up ? `<p>Tu deviens <b>${v.name}</b>. Merci d'être là, jour après jour !</p>` : ''}
     ${won.map((b) => `<div><div class="emo">${b.e}</div><h2>${b.t}</h2><p>${b.d}</p></div>`).join('')}
     <button class="btn go" data-a="close">Super !</button></div>`);
@@ -247,6 +321,7 @@ const fmtIn = (n) => (n == null ? '' : String(n).replace('.', ','));
 function onboard() {
   const P = S.profile || {}, kg = L.currentWeight(S);
   open(S.profile ? 'Modifier mon profil' : 'Faisons connaissance', `<form data-f="profile" novalidate>
+    <div class="field"><label for="name">Mon prénom</label><input type="text" id="name" name="name" maxlength="24" autocomplete="given-name" value="${esc(P.name)}"><small>Il reste sur ton téléphone.</small></div>
     ${radios('sex', 'Je suis', [['f', 'Une femme'], ['h', 'Un homme']], P.sex)}
     ${field('age', 'Mon âge', 'ans', S.profile ? L.ageOn(P, today()) : '', 'numeric')}
     ${field('height', 'Ma taille', 'cm', fmtIn(P.height), 'numeric', 'En centimètres : 1 m 65 s\'écrit 165.')}
@@ -265,7 +340,7 @@ function submitProfile(f) {
   if (S.profile && v.goal === S.profile.goal && v.goal >= L.minWeight(v.height)) delete e.goal;
   if (!showErrors(f, e)) return;
   const first = !S.profile;
-  S.profile = { age: v.age, ageOn: today(), sex: v.sex, height: v.height, goal: v.goal, activity: d.get('activity'), noDeficit: d.has('noDeficit') };
+  S.profile = { age: v.age, ageOn: today(), sex: v.sex, height: v.height, goal: v.goal, activity: d.get('activity'), noDeficit: d.has('noDeficit'), name: d.get('name').trim() };
   if (v.weight !== L.currentWeight(S)) setWeight(today(), v.weight);
   L.awardBadges(S, today()); S.level = Math.max(1, L.level(L.xp(S)).l);
   save(); render(); scrollTo(0, 0);
@@ -451,7 +526,7 @@ async function photoScan(file) {
 let lookupId = 0;
 async function lookup(code) {
   const id = ++lookupId;
-  open('Je cherche…', `<div class="stack party-box">${toucan('party')}<p>Code ${esc(code)}</p></div>`);
+  open('Je cherche…', `<div class="stack party-box">${ara('party')}<p>Code ${esc(code)}</p></div>`);
   onClose = () => { lookupId++; };
   let product, problem = '';
   try {
@@ -557,17 +632,20 @@ const A = {
   'del-meal': (v) => removeFrom('meals', v),
   'del-sport': (v) => removeFrom('sports', v),
   'del-weight': (v) => { const w = S.weights.find((x) => x.d === v); if (S.weights.length < 2 || !w) return; S.weights = S.weights.filter((x) => x !== w); commit('Pesée retirée.', () => { S.weights = S.weights.filter((x) => x.d !== w.d).concat(w); commit(); }); },
-  sport: sportSheet, weigh: weighSheet,
+  sport: sportSheet, weigh: weighSheet, measure: measureSheet,
+  'corps-day': (v) => { corpsDay = L.sortedMeasures(S)[v]?.d; render(); },
+  loupe: () => { loupe = !loupe; render(); },
+  'del-measure': (v) => { const m = S.measures.find((x) => x.d === v); if (!m) return; S.measures = S.measures.filter((x) => x !== m); commit('Mesure retirée.', () => { S.measures = S.measures.filter((x) => x.d !== m.d).concat(m); commit(); }); },
   defi: () => { S.challenges[today()] = true; commit('Défi réussi ! +15 points'); },
   export: exportData, import: importData,
   'do-import': () => { S = incoming; incoming = null; tab = 'accueil'; day = today(); close(); save(); render(); scrollTo(0, 0); toast('Te revoilà ! Tes données sont là.'); },
-  wipe: () => open('Tout effacer ?', `<p>Ton profil, tes repas, tes badges : tout sera effacé de ce téléphone. Sans sauvegarde, on ne pourra pas revenir en arrière.</p><button class="btn green" data-a="close">Non, je garde tout</button><button class="btn" data-a="do-wipe">Oui, tout effacer</button>`),
+  wipe: () => open('Tout effacer ?', `<p>Ton profil, tes repas, tes mesures, tes badges : tout sera effacé de ce téléphone. Sans sauvegarde, on ne pourra pas revenir en arrière.</p><button class="btn green" data-a="close">Non, je garde tout</button><button class="btn" data-a="do-wipe">Oui, tout effacer</button>`),
   'do-wipe': () => { try { localStorage.removeItem(KEY); localStorage.removeItem(KEY + '-secours'); } catch { /* rien */ } S = L.emptyState(); tab = 'accueil'; close(); render(); scrollTo(0, 0); },
 };
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) A[b.dataset.a]?.(b.dataset.v, b); });
 
 const F = {
-  profile: submitProfile, manual: submitManual,
+  profile: submitProfile, manual: submitManual, measure: submitMeasure,
   portion: (f) => { const q = Number(f.elements.qty.value), p = picked; addMeal({ slot: f.elements.slot.value, name: p.name, info: q === 1 ? p.portion : `${fr(q, 1)} × ${p.portion}`, kcal: Math.round(p.kcal * q) }); },
   product: (f) => {
     const g = num(f.elements.grams.value), p = picked;
@@ -634,4 +712,8 @@ addEventListener('appinstalled', () => render());
 load();
 render();
 if (loadProblem) toast('Je n\'ai pas pu relire tes données. Reprends ta dernière sauvegarde si tu en as une.');
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) {
+  // Prévient quand une nouvelle version vient d'arriver.
+  if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => toast('Une nouvelle version est prête !', () => location.reload(), 'Voir'), { once: true });
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}

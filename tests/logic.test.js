@@ -4,7 +4,7 @@ import * as L from '../logic.js';
 import { FOODS } from '../data.js';
 
 const T = '2026-06-15';
-const mk = (o = {}, kg = 80) => ({ ...L.emptyState(), profile: { age: 40, ageOn: T, sex: 'f', height: 165, goal: 65, activity: 'assis', noDeficit: false, ...o }, weights: [{ d: T, kg }] });
+const mk = (o = {}, kg = 80) => ({ ...L.emptyState(), profile: { age: 40, ageOn: T, sex: 'f', height: 165, goal: 65, activity: 'assis', noDeficit: false, name: 'Léa', ...o }, weights: [{ d: T, kg }] });
 
 test('Mifflin-St Jeor', () => {
   assert.equal(L.bmr({ sex: 'f', age: 40, height: 165 }, 80), 1470.25);
@@ -97,4 +97,21 @@ test('sauvegarde aller-retour et fichiers abîmés', () => {
   const h = structuredClone(s); h.meals.push({ d: 'x', kcal: 'NaN' }, null); h.weights.push({ d: T, kg: -4 }); assert.equal(L.restore(JSON.stringify(h)).meals.length, 1);
   // Objectif dépassé : la sauvegarde reste lisible.
   assert.ok(L.restore(JSON.stringify(mk({ goal: 65 }, 64))).profile);
+});
+
+test('mensurations : départ, mois, points sans rapport avec les centimètres', () => {
+  const s = mk(); const x0 = L.xp(s);
+  assert.ok(L.measureStatus(s, T).first);
+  s.measures = [{ d: '2026-05-01', v: { taille: 90 } }, { d: '2026-04-01', v: { taille: 92, bras: 30 } }, { d: '2026-05-05', v: { cuisse: 60 } }];
+  assert.deepEqual(L.startMeasures(s), { taille: 92, bras: 30, cuisse: 60 });
+  assert.deepEqual(L.measuresAt(s, '2026-05-02'), { taille: 90, bras: 30 });
+  assert.equal(L.monthlyMeasures(s), 2); assert.equal(L.xp(s) - x0, 60);
+  assert.equal(L.measureStatus(s, '2026-05-20').wait, 15); assert.ok(L.measureStatus(s, '2026-06-04').due);
+  assert.deepEqual(L.magnify({ taille: 92 }, { taille: 90 }, 3), { taille: 86 });
+  s.measures.push({ d: T, v: { taille: 900 } }, { d: 'x', v: { taille: 80 } });
+  assert.equal(L.restore(JSON.stringify(s)).measures.length, 3);
+});
+test('une ancienne sauvegarde sans prénom ni mensurations reste lisible', () => {
+  const s = mk(); delete s.measures; delete s.profile.name;
+  const r = L.restore(JSON.stringify(s)); assert.deepEqual(r.measures, []); assert.equal(r.profile.name, '');
 });

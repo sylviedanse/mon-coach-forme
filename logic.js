@@ -112,9 +112,46 @@ export function dayTotals(s, d) {
   };
 }
 
+/* ---------- Mensurations : une fois par mois ---------- */
+export const MEASURES = {
+  bras: { label: 'Bras', help: 'Au milieu, entre l’épaule et le coude, bras détendu.', min: 15, max: 80, c: '#FF8A1F' },
+  poitrine: { label: 'Poitrine', help: 'À l’endroit le plus large, mètre bien horizontal.', min: 50, max: 200, c: '#FF4FA3' },
+  taille: { label: 'Taille', help: 'Au plus creux, un peu au-dessus du nombril, sans rentrer le ventre.', min: 40, max: 200, c: '#FFC61A' },
+  hanches: { label: 'Hanches', help: 'À l’endroit le plus large des fesses, pieds joints.', min: 50, max: 220, c: '#9B5CFF' },
+  cuisse: { label: 'Cuisse', help: 'En haut, à l’endroit le plus large. Toujours la même jambe.', min: 25, max: 120, c: '#2FD07F' },
+  mollet: { label: 'Mollet', help: 'À l’endroit le plus large, debout.', min: 18, max: 80, c: '#FF4F5E' },
+};
+export const sortedMeasures = (s) => [...s.measures].sort((a, b) => (a.d < b.d ? -1 : 1));
+/** Dernière valeur connue de chaque zone à une date donnée. */
+export const measuresAt = (s, d) => Object.assign({}, ...sortedMeasures(s).filter((m) => m.d <= d).map((m) => m.v));
+/** Toute première valeur de chaque zone : le point de départ. */
+export const startMeasures = (s) => Object.assign({}, ...sortedMeasures(s).reverse().map((m) => m.v));
+export function measureStatus(s, today) {
+  const last = sortedMeasures(s).at(-1);
+  if (!last) return { first: true, due: true, wait: 0 };
+  const wait = Math.max(0, 30 - (dayNumber(today) - dayNumber(last.d)));
+  return { first: false, due: wait === 0, wait };
+}
+export function monthlyMeasures(s) {
+  let n = 0, last = null;
+  for (const m of sortedMeasures(s)) if (last === null || dayNumber(m.d) - last >= 28) { n++; last = dayNumber(m.d); }
+  return n;
+}
+/** Complète les zones non mesurées avec une valeur moyenne, qui ne change jamais ensuite. */
+export function fillMeasures(v, cm, startKg) {
+  const f = (Math.sqrt(bmi(startKg, cm) / 22) * cm) / 165;
+  const out = { bras: 27 * f, poitrine: 88 * f, taille: 72 * f, hanches: 96 * f, cuisse: 55 * f, mollet: 36 * f };
+  return { ...out, ...v };
+}
+/** Loupe : grossit l'écart avec le départ pour qu'il se voie sur le dessin. */
+export const magnify = (start, now, by) => Object.fromEntries(Object.keys(now).map((k) => {
+  const a = start[k] ?? now[k];
+  return [k, Math.max(a * 0.6, Math.min(a * 1.4, a + (now[k] - a) * by))];
+}));
+
 /* ---------- Jeu : seules les actions comptent, jamais les calories ni les kilos ---------- */
 export function activeDays(s) {
-  return [...new Set([...s.meals, ...s.sports, ...s.weights].map((x) => x.d).concat(Object.keys(s.challenges)))].sort();
+  return [...new Set([...s.meals, ...s.sports, ...s.weights, ...s.measures].map((x) => x.d).concat(Object.keys(s.challenges)))].sort();
 }
 export function streak(s, today) {
   const set = new Set(activeDays(s));
@@ -137,9 +174,9 @@ export function xp(s) {
   const count = {};
   for (const m of s.meals) count[m.d] = (count[m.d] || 0) + 1;
   const meals = Object.values(count).reduce((a, n) => a + Math.min(3, n) * 10, 0);
-  return meals + new Set(s.sports.map((x) => x.d)).size * 20 + Object.keys(s.challenges).length * 15 + weeklyWeighIns(s) * 10;
+  return meals + new Set(s.sports.map((x) => x.d)).size * 20 + Object.keys(s.challenges).length * 15 + weeklyWeighIns(s) * 10 + monthlyMeasures(s) * 30;
 }
-export const LEVELS = ['Œuf curieux', 'Oisillon', 'Petite plume', 'Apprentie voltigeuse', 'Toucan des plages', 'Reine de la samba', 'Aventurière', 'Exploratrice', 'Grande voyageuse', 'Légende tropicale'];
+export const LEVELS = ['Œuf curieux', 'Oisillon', 'Petite plume', 'Apprentie voltigeuse', 'Ara des plages', 'Reine de la samba', 'Aventurière', 'Exploratrice', 'Grande voyageuse', 'Légende du carnaval'];
 const need = (l) => 30 * (l - 1) * l;
 export function level(points) {
   let l = 1;
@@ -163,6 +200,8 @@ export const BADGES = [
   { id: 'sport20', e: '🏆', t: 'Moteur allumé', d: '20 activités', v: (s) => [s.sports.length, 20] },
   { id: 'defi10', e: '🎁', t: 'Chasseuse de défis', d: '10 défis réussis', v: (s) => [Object.keys(s.challenges).length, 10] },
   { id: 'pesee4', e: '📈', t: 'Bonne étoile', d: '4 pesées hebdo', v: (s) => [weeklyWeighIns(s), 4] },
+  { id: 'mesure1', e: '📏', t: 'Couturière', d: 'Noter ses mensurations', v: (s) => [s.measures.length, 1] },
+  { id: 'mesure3', e: '🪡', t: 'Haute couture', d: '3 mois mesurés', v: (s) => [monthlyMeasures(s), 3] },
   { id: 'coffre', e: '🗝️', t: 'Coffre-fort', d: 'Faire une sauvegarde', v: (s) => [s.lastExport ? 1 : 0, 1] },
 ];
 /** Attribue les nouveaux badges (un badge gagné le reste) et les renvoie. */
@@ -211,7 +250,7 @@ export function search(foods, q) {
 }
 
 /* ---------- Données et sauvegarde ---------- */
-export const emptyState = () => ({ app: 'mon-coach-forme', v: 1, profile: null, weights: [], meals: [], sports: [], challenges: {}, foods: [], badges: {}, level: 1, lastExport: null });
+export const emptyState = () => ({ app: 'mon-coach-forme', v: 1, profile: null, weights: [], measures: [], meals: [], sports: [], challenges: {}, foods: [], badges: {}, level: 1, lastExport: null });
 export const uid = () => Math.random().toString(36).slice(2, 10);
 
 /** Relit une sauvegarde en ne gardant que ce qui est valide. Lève une erreur claire sinon. */
@@ -226,6 +265,12 @@ export function restore(text) {
   const str = (x) => String(x ?? '').slice(0, 80);
   const byDay = new Map(list(r.weights).filter((w) => isDay(w.d) && num(w.kg, 30, 300)).map((w) => [w.d, { d: w.d, kg: w.kg }]));
   s.weights = [...byDay.values()];
+  const mes = new Map();
+  for (const m of list(r.measures)) {
+    const v = Object.fromEntries(Object.entries(MEASURES).filter(([k, x]) => num(m.v?.[k], x.min, x.max)).map(([k]) => [k, m.v[k]]));
+    if (isDay(m.d) && Object.keys(v).length) mes.set(m.d, { d: m.d, v });
+  }
+  s.measures = [...mes.values()];
   const p = r.profile;
   if (p) {
     const kg = currentWeight(s);
@@ -233,7 +278,7 @@ export function restore(text) {
     // L'objectif peut être au-dessus du poids actuel une fois atteint : seul le minimum compte ici.
     const goalOk = num(p.goal, 30, 300) && p.goal >= minWeight(p.height);
     if (bad.age || bad.sex || bad.height || bad.weight || !goalOk || !ACTIVITY[p.activity] || !isDay(p.ageOn)) throw new Error('Le profil contenu dans cette sauvegarde est abîmé.');
-    s.profile = { age: p.age, ageOn: p.ageOn, sex: p.sex, height: p.height, goal: p.goal, activity: p.activity, noDeficit: !!p.noDeficit };
+    s.profile = { age: p.age, ageOn: p.ageOn, sex: p.sex, height: p.height, goal: p.goal, activity: p.activity, noDeficit: !!p.noDeficit, name: typeof p.name === 'string' ? p.name.trim().slice(0, 24) : '' };
   }
   s.meals = list(r.meals).filter((m) => isDay(m.d) && SLOTS[m.slot] && num(m.kcal, 0, 5000))
     .map((m) => ({ id: uid(), d: m.d, slot: m.slot, name: str(m.name), info: str(m.info), kcal: Math.round(m.kcal), ...(m.scan ? { scan: true } : {}) }));
