@@ -153,15 +153,22 @@ export const magnify = (start, now, by) => Object.fromEntries(Object.keys(now).m
 export const MAX_STEPS = 100000;
 export const stepGoalDays = (s) => Object.values(s.steps).filter((n) => n >= s.stepGoal).length;
 
+/* ---------- Eau : en millilitres ---------- */
+export const WATER_GOAL = 1000;
+export const GLASS = 250;
+export const MAX_WATER = 5000;
+export const waterGoalDays = (s) => Object.values(s.water).filter((n) => n >= WATER_GOAL).length;
+
 /* ---------- Rituels à cocher chaque jour ---------- */
 export const RITUALS = {
+  abdos: { label: 'Routine abdos', emoji: '💪' },
   vacuum: { label: 'Stomach vacuum', emoji: '🌬️' },
 };
 const ritualCount = (s) => Object.values(s.rituals).reduce((a, r) => a + Object.keys(r).length, 0);
 
 /* ---------- Jeu : seules les actions comptent, jamais les calories ni les kilos ---------- */
 export function activeDays(s) {
-  return [...new Set([...s.meals, ...s.sports, ...s.weights, ...s.measures].map((x) => x.d).concat(Object.keys(s.challenges), Object.keys(s.steps), Object.keys(s.rituals)))].sort();
+  return [...new Set([...s.meals, ...s.sports, ...s.weights, ...s.measures].map((x) => x.d).concat(Object.keys(s.challenges), Object.keys(s.steps), Object.keys(s.water), Object.keys(s.rituals)))].sort();
 }
 export function streak(s, today) {
   const set = new Set(activeDays(s));
@@ -184,7 +191,7 @@ export function xp(s) {
   const count = {};
   for (const m of s.meals) count[m.d] = (count[m.d] || 0) + 1;
   const meals = Object.values(count).reduce((a, n) => a + Math.min(3, n) * 10, 0);
-  return meals + new Set(s.sports.map((x) => x.d)).size * 20 + Object.keys(s.challenges).length * 15 + weeklyWeighIns(s) * 10 + monthlyMeasures(s) * 30 + (Object.keys(s.steps).length + stepGoalDays(s) + ritualCount(s)) * 10;
+  return meals + new Set(s.sports.map((x) => x.d)).size * 20 + Object.keys(s.challenges).length * 15 + weeklyWeighIns(s) * 10 + monthlyMeasures(s) * 30 + (Object.keys(s.steps).length + stepGoalDays(s) + waterGoalDays(s) + ritualCount(s)) * 10;
 }
 export const LEVELS = ['Œuf curieux', 'Oisillon', 'Petite plume', 'Apprentie voltigeuse', 'Ara des plages', 'Reine de la samba', 'Aventurière', 'Exploratrice', 'Grande voyageuse', 'Légende du carnaval'];
 const need = (l) => 30 * (l - 1) * l;
@@ -212,6 +219,9 @@ export const BADGES = [
   { id: 'pesee4', e: '📈', t: 'Bonne étoile', d: '4 pesées hebdo', v: (s) => [weeklyWeighIns(s), 4] },
   { id: 'pas1', e: '👣', t: 'Sambadrome', d: 'Atteindre son objectif de pas', v: (s) => [stepGoalDays(s), 1] },
   { id: 'pas10', e: '🥁', t: 'Grand défilé', d: '10 objectifs de pas', v: (s) => [stepGoalDays(s), 10] },
+  { id: 'eau1', e: '💧', t: 'Source fraîche', d: '1 litre d’eau en un jour', v: (s) => [waterGoalDays(s), 1] },
+  { id: 'eau10', e: '🌊', t: 'Copacabana', d: '10 jours à 1 litre', v: (s) => [waterGoalDays(s), 10] },
+  { id: 'abdos10', e: '💪', t: 'Force tranquille', d: '10 routines abdos', v: (s) => [Object.values(s.rituals).filter((r) => r.abdos).length, 10] },
   { id: 'mesure1', e: '📏', t: 'Couturière', d: 'Noter ses mensurations', v: (s) => [s.measures.length, 1] },
   { id: 'mesure3', e: '🪡', t: 'Haute couture', d: '3 mois mesurés', v: (s) => [monthlyMeasures(s), 3] },
   { id: 'coffre', e: '🗝️', t: 'Coffre-fort', d: 'Faire une sauvegarde', v: (s) => [s.lastExport ? 1 : 0, 1] },
@@ -262,7 +272,7 @@ export function search(foods, q) {
 }
 
 /* ---------- Données et sauvegarde ---------- */
-export const emptyState = () => ({ app: 'mon-coach-forme', v: 1, profile: null, weights: [], measures: [], meals: [], sports: [], challenges: {}, steps: {}, stepGoal: 7000, rituals: {}, foods: [], badges: {}, level: 1, lastExport: null });
+export const emptyState = () => ({ app: 'mon-coach-forme', v: 1, profile: null, weights: [], measures: [], meals: [], sports: [], challenges: {}, steps: {}, stepGoal: 7000, water: {}, rituals: {}, foods: [], badges: {}, level: 1, lastExport: null });
 export const uid = () => Math.random().toString(36).slice(2, 10);
 
 /** Relit une sauvegarde en ne gardant que ce qui est valide. Lève une erreur claire sinon. */
@@ -300,6 +310,7 @@ export function restore(text) {
     .map((f) => ({ name: str(f.name), portion: str(f.portion), kcal: Math.round(f.kcal), e: '⭐', mine: true }));
   for (const d of Object.keys(r.challenges || {})) if (isDay(d)) s.challenges[d] = true;
   for (const [d, n] of Object.entries(r.steps || {})) if (isDay(d) && num(n, 1, MAX_STEPS)) s.steps[d] = Math.round(n);
+  for (const [d, n] of Object.entries(r.water || {})) if (isDay(d) && num(n, 1, MAX_WATER)) s.water[d] = Math.round(n);
   for (const [d, x] of Object.entries(r.rituals || {})) {
     const done = Object.fromEntries(Object.keys(RITUALS).filter((k) => x?.[k] === true).map((k) => [k, true]));
     if (isDay(d) && Object.keys(done).length) s.rituals[d] = done;

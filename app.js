@@ -108,6 +108,7 @@ function home() {
     <button class="link" data-a="explain">Comment c'est calculé ?</button>
   </section>
   <div class="two"><button class="btn go" data-a="food"><span class="emo">🍽️</span>J'ai mangé</button><button class="btn go" data-a="tab" data-v="sport"><span class="emo">👟</span>J'ai bougé</button></div>
+  ${waterCard()}
   ${stepsCard(t)}
   ${S.profile.noDeficit ? '' : ritualsCard()}
   <section class="card defi ${done ? 'done' : ''}"><div class="row"><span class="emo">${de}</span><div class="grow"><small>Petit défi du jour</small><h2>${dt}</h2></div></div>
@@ -139,6 +140,14 @@ function stepsCard(d) {
     <div class="bar xp" role="img" aria-label="${fr(n || 0)} pas sur ${fr(g)}"><i style="width:${Math.min(100, ((n || 0) / g) * 100)}%"></i></div>
     ${n ? `<p>${ok ? '<b>Objectif atteint, bravo !</b>' : `Encore ${fr(g - n)} pour l'objectif. Chaque pas compte déjà !`}</p>` : ''}
     <button class="btn" data-a="steps">${n ? 'Mettre à jour' : 'Noter mes pas'}</button></section>`;
+}
+function waterCard() {
+  const n = S.water[today()] || 0, g = L.WATER_GOAL, ok = n >= g;
+  return `<section class="card"><div class="row"><span class="emo">💧</span><div class="grow"><h2>${n ? `${fr(n / 1000, 2)} litre${n >= 2000 ? 's' : ''} d'eau` : 'Mon eau'}</h2><small>objectif : 1 litre, soit 4 verres</small></div>${ok ? '<span class="emo">🎉</span>' : ''}</div>
+    <div class="glasses" role="img" aria-label="${plural(Math.floor(n / L.GLASS), 'verre')} sur 4">${[0, 1, 2, 3].map((i) => `<span><i style="height:${Math.max(0, Math.min(1, n / L.GLASS - i)) * 100}%"></i></span>`).join('')}</div>
+    ${ok ? "<p><b>Objectif atteint, bravo !</b> Ensuite, bois selon ta soif.</p>" : ''}
+    <button class="btn" data-a="water" data-v="1" ${n >= L.MAX_WATER ? 'disabled' : ''}>+ 1 verre (25 cl)</button>
+    ${n ? '<button class="link" data-a="water" data-v="-1">Retirer un verre</button>' : ''}</section>`;
 }
 function ritualsCard() {
   const done = S.rituals[today()] || {};
@@ -198,7 +207,7 @@ function game() {
   <section class="card"><div class="row"><div class="medal">${v.l}</div><div class="grow"><small>Niveau ${v.l}</small><h2>${v.name}</h2></div></div>
     <div class="bar xp" role="img" aria-label="${Math.round(v.pct * 100)} % du niveau"><i style="width:${v.pct * 100}%"></i></div>
     <p>Encore <b>${fr(v.to - pts)} points</b> avant le niveau ${v.l + 1}.</p>
-    <details><summary>Comment gagner des points ?</summary><p>Noter un repas : 10 points (jusqu'à 3 par jour). Bouger : 20 par jour. Noter tes pas : 10, et 10 de plus si l'objectif est atteint. Rituel du jour : 10. Défi du jour : 15. Se peser : 10, une fois par semaine. Prendre ses mensurations : 30, une fois par mois.<br><br>Ce que tu manges, ton poids et tes centimètres ne changent <b>jamais</b> tes points.</p></details></section>
+    <details><summary>Comment gagner des points ?</summary><p>Noter un repas : 10 points (jusqu'à 3 par jour). Bouger : 20 par jour. Noter tes pas : 10, et 10 de plus si l'objectif est atteint. Boire 1 litre d'eau : 10. Rituels du jour : 10 chacun. Défi du jour : 15. Se peser : 10, une fois par semaine. Prendre ses mensurations : 30, une fois par mois.<br><br>Ce que tu manges, ton poids et tes centimètres ne changent <b>jamais</b> tes points.</p></details></section>
   <section class="card"><div class="two" style="text-align:center"><div><div class="emo">🔥</div><h2>${plural(L.streak(S, today()), 'jour')}</h2><small>de suite (record : ${fr(L.bestStreak(S))})</small></div><div><div class="emo">🗓️</div><h2>${plural(L.activeDays(S).length, 'jour')}</h2><small>au total, jamais perdus</small></div></div></section>
   <section class="card"><h2>Ma courbe de poids</h2>
     ${ws.length > 1 ? chart(ws, S.profile.goal) : `<p>Ton premier point : <b>${fr(ws[0].kg, 1)} kg</b>. La courbe apparaîtra à ta prochaine pesée.</p>`}
@@ -666,6 +675,11 @@ const A = {
   'del-weight': (v) => { const w = S.weights.find((x) => x.d === v); if (S.weights.length < 2 || !w) return; S.weights = S.weights.filter((x) => x !== w); commit('Pesée retirée.', () => { S.weights = S.weights.filter((x) => x.d !== w.d).concat(w); commit(); }); },
   sport: sportSheet, weigh: weighSheet, measure: measureSheet,
   steps: () => { if (tab === 'accueil') day = today(); stepsSheet(); },
+  water: (v) => {
+    const d = today(), before = S.water[d] || 0, n = Math.max(0, Math.min(L.MAX_WATER, before + Number(v) * L.GLASS));
+    if (n) S.water[d] = n; else delete S.water[d];
+    commit(v === '-1' ? 'Un verre en moins.' : before < L.WATER_GOAL && n >= L.WATER_GOAL ? '1 litre atteint, bravo ! +10 points' : 'Un verre de plus !');
+  },
   ritual: (k) => {
     const d = today(), r = { ...S.rituals[d] };
     if (r[k]) delete r[k]; else r[k] = true;

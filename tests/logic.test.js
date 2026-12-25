@@ -135,3 +135,13 @@ test('rituels : points, relecture, valeurs inconnues ignorées', () => {
   assert.deepEqual(L.restore(JSON.stringify(s)).rituals, { [T]: { vacuum: true } });
   delete s.rituals; assert.deepEqual(L.restore(JSON.stringify(s)).rituals, {});
 });
+
+test('eau : 1 litre par jour, points, relecture', () => {
+  const s = mk(), x0 = L.xp(s);
+  s.water = { [T]: 750 }; assert.equal(L.xp(s), x0);
+  s.water[T] = 1000; assert.equal(L.xp(s) - x0, 10);
+  s.water[T] = 5000; assert.equal(L.xp(s) - x0, 10);
+  s.water['2026-06-14'] = 99999; s.water.x = 250;
+  assert.deepEqual(L.restore(JSON.stringify(s)).water, { [T]: 5000 });
+  delete s.water; assert.deepEqual(L.restore(JSON.stringify(s)).water, {});
+});
