@@ -789,7 +789,7 @@ function readChart(e) {
 // Nouveau jour, ou retour dans l'application.
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { if ($('#sheet video')) close(); return; }
-  if (shownDay !== today()) { if (day === shownDay) day = today(); shownDay = today(); render(); dailyDiscovery(); }
+  if (shownDay !== today()) { if (day === shownDay) day = today(); shownDay = today(); render(); if (!sheet.open) intro(); }
 });
 addEventListener('storage', (e) => { if (e.key === KEY && e.newValue) { load(); render(); } });
 addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; });
@@ -803,40 +803,34 @@ function discovery(back = 0) {
     <button class="btn go" data-a="close">Merci, j'ai appris !</button>
     <button class="link" data-a="discovery" data-v="${back + 1}">${back ? 'Encore une plus ancienne' : "Relire celle d'hier"}</button>`);
 }
-/** Une fois par jour, à la première ouverture. */
-function dailyDiscovery() {
-  if (!S.profile || sheet.open || $('#intro')) return;
-  try {
-    if (localStorage.getItem(KEY + '-info') === today()) return;
-    localStorage.setItem(KEY + '-info', today());
-  } catch { return; }
-  discovery();
-}
-
 /* ================= Entrée en scène, à chaque ouverture ================= */
 function intro() {
-  try {
-    if (sessionStorage.getItem(KEY + '-intro')) return; // simple rechargement
-    sessionStorage.setItem(KEY + '-intro', '1');
-  } catch { /* stockage bloqué : on joue quand même */ }
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if ($('#intro')) return;
+  const store = (box, k, v) => { try { const old = box().getItem(KEY + k); box().setItem(KEY + k, v); return old; } catch { return v; } };
+  // Première ouverture du jour : on attend un appui, pour laisser le temps de lire.
+  const read = !!S.profile && store(() => localStorage, '-info', today()) !== today();
+  const reloaded = store(() => sessionStorage, '-intro', '1') === '1';
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!read && (reloaded || calm)) return;
+  const info = S.profile && savoirDuJour(L.dayNumber(today()));
   const cols = ['#FF4F5E', '#FF8A1F', '#FFC61A', '#2FD07F', '#1E8BFF', '#9B5CFF', '#FF4FA3'];
   const el = document.createElement('div');
   el.id = 'intro';
-  el.setAttribute('aria-hidden', 'true');
+  if (read) { el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'La découverte du jour'); } else el.setAttribute('aria-hidden', 'true');
   el.innerHTML = `<div class="stage"><svg class="fan" viewBox="-200 -200 400 220">${Array.from({ length: 13 }, (_, i) => `<g class="ray" style="--a:${(i - 6) * 14}deg;--w:${Math.abs(i - 6) * 0.035}s"><path d="M0 0C-26 -60 -24 -150 0 -188C24 -150 26 -60 0 0Z" fill="${cols[i % 7]}" stroke="#1B1038" stroke-width="4"/><path d="M0 -20V-160" stroke="#1B1038" stroke-width="2.5" opacity=".5"/><circle cy="-158" r="9" fill="#FFC61A" stroke="#1B1038" stroke-width="3"/></g>`).join('')}</svg>${ara('party')}</div>
-    <p>${S.profile?.name ? `Olá, ${esc(S.profile.name)} !` : 'Olá !'}</p>
+    <p class="ola">${S.profile?.name ? `Olá, ${esc(S.profile.name)} !` : 'Olá !'}</p>
+    ${info ? `<div class="stack savoir"><span class="tag">${RUBRIQUES[info.c].join(' ')}</span><h3>${esc(info.titre)}</h3><p>${esc(info.texte)}</p></div>` : ''}
+    ${read ? '<button class="btn go">Commencer ma journée</button>' : ''}
     <div class="confetti">${Array.from({ length: 36 }, (_, i) => `<i style="left:${Math.random() * 100}%;background:${cols[i % 7]};animation-delay:${Math.random() * 0.8}s;--x:${Math.random() * 120 - 60}px"></i>`).join('')}</div>`;
   document.body.append(el);
-  const leave = () => { if (el.classList.contains('bye')) return; el.classList.add('bye'); setTimeout(() => { el.remove(); dailyDiscovery(); }, 450); };
-  el.addEventListener('click', leave); // toucher l'écran pour passer
-  setTimeout(leave, 2200);
+  const leave = () => { if (el.classList.contains('bye')) return; el.classList.add('bye'); setTimeout(() => el.remove(), 450); };
+  el.addEventListener('click', e => { if (!read || !e.target.closest('.savoir')) leave(); }); // toucher l'écran pour passer, sauf sur le texte à lire
+  if (read) $('.btn', el).focus({ preventScroll: true }); else setTimeout(leave, 2200);
 }
 
 load();
 render();
 intro();
-dailyDiscovery(); // tout de suite s'il n'y a pas d'animation
 if (loadProblem) toast('Je n\'ai pas pu relire tes données. Reprends ta dernière sauvegarde si tu en as une.');
 if ('serviceWorker' in navigator) {
   // Prévient quand une nouvelle version vient d'arriver.
