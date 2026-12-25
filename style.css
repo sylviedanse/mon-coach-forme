@@ -129,6 +129,7 @@ dialog[open] { animation: up .28s cubic-bezier(.2,1.2,.4,1); }
 dialog::backdrop { background: rgb(23 11 51 / .6); }
 #sheet-body { padding: 16px 18px calc(env(safe-area-inset-bottom) + 24px); display: grid; gap: 16px; }
 .head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+#sheet-title:focus { outline: 0; box-shadow: none; }
 .results { min-height: 46dvh; }
 #toast { position: fixed; left: 16px; right: 16px; bottom: calc(var(--nav) + env(safe-area-inset-bottom) + 18px); max-width: 520px; margin: 0 auto; background: #26124F; border: 3px solid var(--gold); color: #fff; border-radius: 18px; padding: 9px 13px; font-weight: 600; z-index: 9; display: flex; align-items: center; justify-content: space-between; gap: 12px; opacity: 0; visibility: hidden; transform: translateY(20px); transition: .25s; }
 #toast.on { opacity: 1; visibility: visible; transform: none; }
