@@ -185,6 +185,13 @@ details summary { min-height: 44px; display: flex; align-items: center; cursor: 
 .week .goal { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--soft); pointer-events: none; }
 .week .goal span { position: absolute; right: 0; top: -22px; font-size: 14px; color: var(--soft); }
 
+/* Découverte du jour */
+.savoir { background: var(--cream); border: 3px solid var(--gold); border-radius: 20px; padding: 18px; gap: 10px; }
+.savoir h3 { font: 400 30px/1.15 Berkshire, Fredoka, serif; }
+.savoir p { font-size: 19px; line-height: 1.5; }
+.tag { justify-self: start; background: #26124F; color: #FFF3D0; border-radius: 12px; padding: 4px 12px; font-size: 15px; font-weight: 600; }
+a.link { text-align: center; display: grid; place-items: center; }
+
 /* Entrée en scène */
 #intro { position: fixed; inset: 0; z-index: 20; overflow: hidden; display: grid; place-content: center; justify-items: center; gap: 18px; text-align: center; background: radial-gradient(circle at 50% 46%, #FFE27A 0 13%, #FF9A3D 32%, #F0388F 58%, #5B1FA8 82%, var(--night)); clip-path: circle(150% at 50% 46%); }
 #intro.bye { clip-path: circle(0 at 50% 46%); transition: clip-path .42s ease-in; }

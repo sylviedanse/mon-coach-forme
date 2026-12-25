@@ -1,5 +1,6 @@
 import * as L from './logic.js';
 import { FOODS, PHRASES, DEFIS } from './data.js';
+import { SAVOIRS, RUBRIQUES, savoirDuJour } from './savoirs.js';
 import { ara } from './ara.js';
 import { mannequin } from './mannequin.js';
 
@@ -113,6 +114,7 @@ function home() {
   ${ritualsCard()}
   <section class="card defi ${done ? 'done' : ''}"><div class="row"><span class="emo">${de}</span><div class="grow"><small>Petit défi du jour</small><h2>${dt}</h2></div></div>
     ${done ? '<p><b>Réussi, bravo !</b> Un nouveau défi arrive demain.</p>' : '<button class="btn" data-a="defi">C\'est fait ! +15 points</button>'}</section>
+  <section class="card"><div class="row"><span class="emo">📚</span><div class="grow"><small>La découverte du jour</small><h2>${esc(savoirDuJour(n).titre)}</h2></div></div><button class="btn" data-a="discovery">Lire</button></section>
   ${S.profile.name ? '' : `<section class="card"><div class="row"><span class="emo">👋</span><h2 class="grow">Comment t'appelles-tu ?</h2></div><button class="btn" data-a="onboard">Ajouter mon prénom</button></section>`}
   ${measureCard()}
   ${stale ? `<section class="card"><div class="row"><span class="emo">🗝️</span><p class="grow">Mets tes progrès à l'abri : une petite sauvegarde et c'est réglé.</p></div><button class="btn" data-a="export">Faire ma sauvegarde</button></section>` : ''}
@@ -696,7 +698,7 @@ const A = {
     if (Object.keys(r).length) S.rituals[d] = r; else delete S.rituals[d];
     commit(r[k] ? `${routine().find((x) => x.id === k)?.label} : fait !` : 'Décoché.');
   },
-  routine: routineSheet,
+  routine: routineSheet, discovery: (v) => discovery(Number(v) || 0),
   'del-routine': (v) => { const i = S.myRituals.findIndex((x) => x.id === v), item = S.myRituals[i]; if (!item) return; S.myRituals.splice(i, 1); close(); commit('Retiré de ta routine.', () => { S.myRituals.splice(i, 0, item); commit(); }); },
   'go-day': (v) => { day = v; render(); },
   'del-steps': () => { const d = day, n = S.steps[d]; delete S.steps[d]; close(); commit('Pas retirés.', () => { S.steps[d] = n; commit(); }); },
@@ -707,7 +709,7 @@ const A = {
   export: exportData, import: importData,
   'do-import': () => { S = incoming; incoming = null; tab = 'accueil'; day = today(); close(); save(); render(); scrollTo(0, 0); toast('Te revoilà ! Tes données sont là.'); },
   wipe: () => open('Tout effacer ?', `<p>Ton profil, tes repas, tes mesures, tes badges : tout sera effacé de ce téléphone. Sans sauvegarde, on ne pourra pas revenir en arrière.</p><button class="btn green" data-a="close">Non, je garde tout</button><button class="btn" data-a="do-wipe">Oui, tout effacer</button>`),
-  'do-wipe': () => { try { localStorage.removeItem(KEY); localStorage.removeItem(KEY + '-secours'); } catch { /* rien */ } S = L.emptyState(); tab = 'accueil'; close(); render(); scrollTo(0, 0); },
+  'do-wipe': () => { try { localStorage.removeItem(KEY); localStorage.removeItem(KEY + '-secours'); localStorage.removeItem(KEY + '-info'); } catch { /* rien */ } S = L.emptyState(); tab = 'accueil'; close(); render(); scrollTo(0, 0); },
 };
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) A[b.dataset.a]?.(b.dataset.v, b); });
 
@@ -787,11 +789,29 @@ function readChart(e) {
 // Nouveau jour, ou retour dans l'application.
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { if ($('#sheet video')) close(); return; }
-  if (shownDay !== today()) { if (day === shownDay) day = today(); shownDay = today(); render(); }
+  if (shownDay !== today()) { if (day === shownDay) day = today(); shownDay = today(); render(); dailyDiscovery(); }
 });
 addEventListener('storage', (e) => { if (e.key === KEY && e.newValue) { load(); render(); } });
 addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; });
 addEventListener('appinstalled', () => render());
+
+/* ================= Découverte du jour ================= */
+function discovery(back = 0) {
+  const s = savoirDuJour(L.dayNumber(today()) - back), [e, nom] = RUBRIQUES[s.c];
+  open('La découverte du jour', `<div class="stack savoir"><span class="tag">${e} ${nom}</span><h3>${esc(s.titre)}</h3><p>${esc(s.texte)}</p></div>
+    <a class="link" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">Voir la source : ${esc(new URL(s.url).hostname.replace('www.', ''))}</a>
+    <button class="btn go" data-a="close">Merci, j'ai appris !</button>
+    <button class="link" data-a="discovery" data-v="${back + 1}">${back ? 'Encore une plus ancienne' : "Relire celle d'hier"}</button>`);
+}
+/** Une fois par jour, à la première ouverture. */
+function dailyDiscovery() {
+  if (!S.profile || sheet.open || $('#intro')) return;
+  try {
+    if (localStorage.getItem(KEY + '-info') === today()) return;
+    localStorage.setItem(KEY + '-info', today());
+  } catch { return; }
+  discovery();
+}
 
 /* ================= Entrée en scène, à chaque ouverture ================= */
 function intro() {
@@ -808,7 +828,7 @@ function intro() {
     <p>${S.profile?.name ? `Olá, ${esc(S.profile.name)} !` : 'Olá !'}</p>
     <div class="confetti">${Array.from({ length: 36 }, (_, i) => `<i style="left:${Math.random() * 100}%;background:${cols[i % 7]};animation-delay:${Math.random() * 0.8}s;--x:${Math.random() * 120 - 60}px"></i>`).join('')}</div>`;
   document.body.append(el);
-  const leave = () => { if (el.classList.contains('bye')) return; el.classList.add('bye'); setTimeout(() => el.remove(), 450); };
+  const leave = () => { if (el.classList.contains('bye')) return; el.classList.add('bye'); setTimeout(() => { el.remove(); dailyDiscovery(); }, 450); };
   el.addEventListener('click', leave); // toucher l'écran pour passer
   setTimeout(leave, 2200);
 }
@@ -816,6 +836,7 @@ function intro() {
 load();
 render();
 intro();
+dailyDiscovery(); // tout de suite s'il n'y a pas d'animation
 if (loadProblem) toast('Je n\'ai pas pu relire tes données. Reprends ta dernière sauvegarde si tu en as une.');
 if ('serviceWorker' in navigator) {
   // Prévient quand une nouvelle version vient d'arriver.

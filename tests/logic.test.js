@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as L from '../logic.js';
 import { FOODS } from '../data.js';
+import { SAVOIRS, RUBRIQUES, savoirDuJour } from '../savoirs.js';
 
 const T = '2026-06-15';
 const mk = (o = {}, kg = 80) => ({ ...L.emptyState(), profile: { age: 40, ageOn: T, sex: 'f', height: 165, goal: 65, activity: 'assis', noDeficit: false, name: 'Léa', ...o }, weights: [{ d: T, kg }] });
@@ -154,4 +155,9 @@ test('routine personnelle : relecture, nettoyage, points plafonnés', () => {
   const r = L.restore(JSON.stringify(s));
   assert.deepEqual(r.myRituals, [{ id: 'r-abc', label: 'Vitamines', emoji: '💊' }, { id: 'r-d', label: 'y', emoji: '💊' }]);
   assert.deepEqual(r.rituals, s.rituals);
+});
+
+test('découvertes : bien formées, toutes lues avant de recommencer', () => {
+  for (const s of SAVOIRS) assert.ok(RUBRIQUES[s.c] && s.titre && s.texte.length < 320 && s.url.startsWith('https://'), s.titre);
+  assert.equal(new Set(SAVOIRS.map((_, i) => savoirDuJour(i + 20000))).size, SAVOIRS.length);
 });
