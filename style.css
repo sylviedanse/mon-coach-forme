@@ -185,6 +185,17 @@ details summary { min-height: 44px; display: flex; align-items: center; cursor: 
 .week .goal { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--soft); pointer-events: none; }
 .week .goal span { position: absolute; right: 0; top: -22px; font-size: 14px; color: var(--soft); }
 
+/* Entrée en scène */
+#intro { position: fixed; inset: 0; z-index: 20; overflow: hidden; display: grid; place-content: center; justify-items: center; gap: 18px; text-align: center; background: radial-gradient(circle at 50% 46%, #FFE27A 0 13%, #FF9A3D 32%, #F0388F 58%, #5B1FA8 82%, var(--night)); clip-path: circle(150% at 50% 46%); }
+#intro.bye { clip-path: circle(0 at 50% 46%); transition: clip-path .42s ease-in; }
+#intro .stage { position: relative; width: min(88vw, 400px); aspect-ratio: 1 / .92; }
+#intro .fan { position: absolute; left: 0; bottom: 22%; width: 100%; overflow: visible; }
+#intro .ray { transform: rotate(var(--a)); animation: unfold .75s calc(.25s + var(--w)) cubic-bezier(.2,1.5,.4,1) backwards; }
+#intro .mascot { position: absolute; left: 26%; bottom: 0; width: 48%; animation: enter .6s cubic-bezier(.2,1.6,.4,1) backwards, dance .45s .6s ease-in-out infinite alternate; }
+#intro p { font: 400 46px/1.1 Berkshire, Fredoka, serif; color: #FFF3D0; text-shadow: 0 3px 0 #1B1038, 0 0 14px #1B1038; padding: 0 20px; overflow-wrap: anywhere; animation: pop .5s .6s cubic-bezier(.2,1.8,.4,1) backwards; }
+
+@keyframes unfold { from { transform: rotate(0) scale(0); } }
+@keyframes enter { from { transform: translateY(70vh) scale(.5); } }
 @keyframes sway { from { transform: rotate(-3deg); } to { transform: rotate(4deg); } }
 @keyframes pop2 { from { transform: scale(.92); } }
 @keyframes bob { 50% { transform: translateY(-6px) rotate(1.5deg); } }

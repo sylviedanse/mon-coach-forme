@@ -793,8 +793,29 @@ addEventListener('storage', (e) => { if (e.key === KEY && e.newValue) { load(); 
 addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; });
 addEventListener('appinstalled', () => render());
 
+/* ================= Entrée en scène, à chaque ouverture ================= */
+function intro() {
+  try {
+    if (sessionStorage.getItem(KEY + '-intro')) return; // simple rechargement
+    sessionStorage.setItem(KEY + '-intro', '1');
+  } catch { /* stockage bloqué : on joue quand même */ }
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const cols = ['#FF4F5E', '#FF8A1F', '#FFC61A', '#2FD07F', '#1E8BFF', '#9B5CFF', '#FF4FA3'];
+  const el = document.createElement('div');
+  el.id = 'intro';
+  el.setAttribute('aria-hidden', 'true');
+  el.innerHTML = `<div class="stage"><svg class="fan" viewBox="-200 -200 400 220">${Array.from({ length: 13 }, (_, i) => `<g class="ray" style="--a:${(i - 6) * 14}deg;--w:${Math.abs(i - 6) * 0.035}s"><path d="M0 0C-26 -60 -24 -150 0 -188C24 -150 26 -60 0 0Z" fill="${cols[i % 7]}" stroke="#1B1038" stroke-width="4"/><path d="M0 -20V-160" stroke="#1B1038" stroke-width="2.5" opacity=".5"/><circle cy="-158" r="9" fill="#FFC61A" stroke="#1B1038" stroke-width="3"/></g>`).join('')}</svg>${ara('party')}</div>
+    <p>${S.profile?.name ? `Olá, ${esc(S.profile.name)} !` : 'Olá !'}</p>
+    <div class="confetti">${Array.from({ length: 36 }, (_, i) => `<i style="left:${Math.random() * 100}%;background:${cols[i % 7]};animation-delay:${Math.random() * 0.8}s;--x:${Math.random() * 120 - 60}px"></i>`).join('')}</div>`;
+  document.body.append(el);
+  const leave = () => { if (el.classList.contains('bye')) return; el.classList.add('bye'); setTimeout(() => el.remove(), 450); };
+  el.addEventListener('click', leave); // toucher l'écran pour passer
+  setTimeout(leave, 2200);
+}
+
 load();
 render();
+intro();
 if (loadProblem) toast('Je n\'ai pas pu relire tes données. Reprends ta dernière sauvegarde si tu en as une.');
 if ('serviceWorker' in navigator) {
   // Prévient quand une nouvelle version vient d'arriver.
