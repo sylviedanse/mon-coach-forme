@@ -1,0 +1,5 @@
+# Les sauvegardes personnelles ne doivent jamais aller sur GitHub
+mon-coach-forme-sauvegarde*
+*.json
+!package.json
+node_modules/

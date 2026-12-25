@@ -1,0 +1,100 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as L from '../logic.js';
+import { FOODS } from '../data.js';
+
+const T = '2026-06-15';
+const mk = (o = {}, kg = 80) => ({ ...L.emptyState(), profile: { age: 40, ageOn: T, sex: 'f', height: 165, goal: 65, activity: 'assis', noDeficit: false, ...o }, weights: [{ d: T, kg }] });
+
+test('Mifflin-St Jeor', () => {
+  assert.equal(L.bmr({ sex: 'f', age: 40, height: 165 }, 80), 1470.25);
+  assert.equal(L.bmr({ sex: 'h', age: 40, height: 165 }, 80), 1636.25);
+});
+test('jamais sous le métabolisme de base, jamais plus de 0,5 kg par semaine', () => {
+  for (const sex of ['f', 'h']) for (const activity of Object.keys(L.ACTIVITY)) for (const age of [18, 45, 90]) for (const height of [140, 165, 200]) for (let kg = 40; kg <= 250; kg += 7) {
+    const s = mk({ sex, activity, age, height, goal: L.minWeight(height) }, kg), p = L.plan(s, T);
+    assert.ok(p.budget >= p.base, 'métabolisme');
+    assert.ok(p.pace <= 0.5, 'rythme');
+    if (!p.losing) assert.ok(p.budget >= p.spend);
+  }
+});
+test('objectif refusé sous IMC 18,5', () => {
+  const b = { age: 30, sex: 'f', height: 165, weight: 60 };
+  assert.equal(L.minWeight(165), 50.4);
+  assert.match(L.checkProfile({ ...b, goal: 50.3 }).goal, /50,4/);
+  assert.deepEqual(L.checkProfile({ ...b, goal: 50.4 }), {});
+  assert.ok(L.checkProfile({ ...b, goal: 61 }).goal);
+  assert.ok(L.checkProfile({ ...b, goal: 55, age: 17 }).age);
+  for (let h = 120; h <= 220; h++) assert.ok(L.bmi(L.minWeight(h), h) >= 18.5 - 1e-9);
+});
+test('grossesse et objectif atteint : pas de déficit', () => {
+  assert.ok(!L.plan(mk({ noDeficit: true }), T).losing);
+  assert.ok(!L.plan(mk({}, 65), T).losing);
+});
+test('perte trop rapide : le repère remonte', () => {
+  const s = mk(); s.weights = [0, 7, 14, 21].map((n) => ({ d: L.addDays(T, n - 21), kg: 83 - n / 7 }));
+  const p = L.plan(s, T);
+  assert.ok(Math.abs(p.rate - 1) < 1e-9); assert.equal(p.extra, 550 > 500 ? 500 : 550);
+  s.weights = [0, 7, 14, 21].map((n) => ({ d: L.addDays(T, n - 21), kg: 81 - (n / 7) * 0.3 }));
+  assert.equal(L.plan(s, T).extra, 0);
+});
+test('sport : seule la moitié compte', () => {
+  assert.equal(L.sportKcal('danse', 1, 60, 80), 480);
+  const s = mk(); s.sports.push({ d: T, type: 'danse', int: 1, min: 60, kcal: 480 });
+  assert.equal(L.dayTotals(s, T).bonus, 240);
+});
+test('points : ni les calories ni les kilos ne comptent', () => {
+  const a = mk(), b = mk({}, 60);
+  a.meals.push({ d: T, kcal: 50 }); b.meals.push({ d: T, kcal: 2500 });
+  assert.equal(L.xp(a), L.xp(b));
+  for (let i = 0; i < 9; i++) a.meals.push({ d: T, kcal: 1 });
+  assert.equal(L.xp(a), 40);
+  a.weights = Array.from({ length: 14 }, (_, i) => ({ d: L.addDays(T, i), kg: 80 }));
+  assert.equal(L.weeklyWeighIns(a), 2);
+});
+test('jours de suite, changement d\'heure et de mois', () => {
+  const s = L.emptyState();
+  for (const d of ['2026-03-27', '2026-03-28', '2026-03-29', '2026-03-30', '2026-04-01']) s.challenges[d] = true;
+  assert.equal(L.bestStreak(s), 4);
+  assert.equal(L.streak(s, '2026-03-31'), 4);
+  assert.equal(L.streak(s, '2026-04-01'), 1);
+  assert.equal(L.streak(s, '2026-04-03'), 0);
+});
+test('âge mis à jour avec le temps', () => {
+  assert.equal(L.ageOn({ age: 40, ageOn: T }, '2027-06-14'), 40);
+  assert.equal(L.ageOn({ age: 40, ageOn: T }, '2027-06-15'), 41);
+});
+test('codes-barres', () => {
+  for (const c of ['3017620422003', '96385074', '036000291452']) assert.ok(L.validBarcode(c), c);
+  for (const c of ['3017620422004', '123', 'abc']) assert.ok(!L.validBarcode(c), c);
+});
+test('Open Food Facts', () => {
+  assert.equal(L.parseProduct({ status: 0 }), null);
+  assert.deepEqual(L.parseProduct({ status: 1, product: { product_name: 'Pâte', brands: 'Marque,B', nutriments: { 'energy-kcal_100g': 539 }, serving_quantity: '15' } }), { name: 'Pâte · Marque', kcal100: 539, serving: 15 });
+  assert.equal(L.parseProduct({ product: { nutriments: { energy_100g: 418.4 } } }).kcal100, 100);
+  assert.equal(L.parseProduct({ product: { nutriments: {} } }).kcal100, null);
+  assert.equal(L.parseProduct({ product: { nutriments: { 'energy-kcal_100g': 0 } } }).kcal100, 0);
+  assert.equal(L.parseProduct({ product: { nutriments: { 'energy-kcal_100g': 2200 } } }).kcal100, null);
+});
+test('recherche sans accents ni pluriels', () => {
+  const f = (q) => L.search(FOODS, q).map((x) => x.name);
+  assert.equal(f('pomme')[0], 'Pomme');
+  assert.ok(f('oeufs').includes('Œuf dur')); assert.ok(f('pate cuite').includes('Pâtes cuites'));
+  assert.ok(f('riz').includes('Riz cuit')); assert.deepEqual(f('zzz'), []);
+});
+test('aliments bien formés', () => {
+  assert.ok(FOODS.length > 150);
+  for (const f of FOODS) assert.ok(f.name && f.portion && f.e && f.kcal >= 0 && f.kcal <= 1100, f.name);
+  assert.equal(new Set(FOODS.map((f) => f.name)).size, FOODS.length);
+});
+test('sauvegarde aller-retour et fichiers abîmés', () => {
+  const s = mk(); s.meals.push({ id: 'a', d: T, slot: 'midi', name: '<b>x', info: 'i', kcal: 100, scan: true }); s.challenges[T] = true;
+  s.sports.push({ id: 'b', d: T, type: 'velo', int: 0, min: 20, kcal: 90 }); L.awardBadges(s, T);
+  const r = L.restore(JSON.stringify(s));
+  assert.deepEqual(r.profile, s.profile); assert.equal(r.meals[0].kcal, 100); assert.equal(L.xp(r), L.xp(s)); assert.deepEqual(r.badges, s.badges);
+  for (const bad of ['', '{}', 'null', '[]', '{"app":"mon-coach-forme","v":2}']) assert.throws(() => L.restore(bad));
+  const g = structuredClone(s); g.profile.goal = 40; assert.throws(() => L.restore(JSON.stringify(g)));
+  const h = structuredClone(s); h.meals.push({ d: 'x', kcal: 'NaN' }, null); h.weights.push({ d: T, kg: -4 }); assert.equal(L.restore(JSON.stringify(h)).meals.length, 1);
+  // Objectif dépassé : la sauvegarde reste lisible.
+  assert.ok(L.restore(JSON.stringify(mk({ goal: 65 }, 64))).profile);
+});

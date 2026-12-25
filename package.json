@@ -1,0 +1,6 @@
+{
+  "name": "mon-coach-forme",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test tests/logic.test.js" }
+}
