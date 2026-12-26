@@ -44,11 +44,11 @@ export function mannequin(now, start, cm, colors) {
   return `<svg class="manne" viewBox="0 0 300 462" role="img" aria-label="Mannequin dessiné avec tes mensurations. Les chiffres sont dans la liste en dessous.">
   <ellipse cx="150" cy="448" rx="88" ry="11" fill="#E8D9A8"/>
   ${[[-62, '#9B5CFF'], [62, '#FF8A1F'], [-34, '#FF4FA3'], [34, '#2FD07F'], [0, '#FF4F5E']].map(([r, c]) => plume(h.x, h.y - h.ry * .55, r, 44, c)).join('')}
-  <ellipse cx="${h.x}" cy="${h.y}" rx="${N(h.rx)}" ry="${N(h.ry)}" fill="#8FD8E8" stroke="#1B1038" stroke-width="3"/>
-  <g fill="#8FD8E8" stroke="#1B1038" stroke-width="6" stroke-linejoin="round">${paths(a)}</g><g fill="#8FD8E8">${paths(a)}</g>
+  <ellipse cx="${h.x}" cy="${h.y}" rx="${N(h.rx)}" ry="${N(h.ry)}" fill="#FF9CC8" stroke="#1B1038" stroke-width="3"/>
+  <g fill="#FF9CC8" stroke="#1B1038" stroke-width="6" stroke-linejoin="round">${paths(a)}</g><g fill="#FF9CC8">${paths(a)}</g>
   <path d="M${N(h.x - h.rx)} ${N(h.y - h.ry * .35)}Q${h.x} ${N(h.y - h.ry * .95)} ${N(h.x + h.rx)} ${N(h.y - h.ry * .35)}" fill="none" stroke="#1B1038" stroke-width="9" stroke-linecap="round"/><path d="M${N(h.x - h.rx)} ${N(h.y - h.ry * .35)}Q${h.x} ${N(h.y - h.ry * .95)} ${N(h.x + h.rx)} ${N(h.y - h.ry * .35)}" fill="none" stroke="#FFC61A" stroke-width="5" stroke-linecap="round"/>
   ${Object.entries(a.tapes).map(([id, t]) => { const d = `M${N(t.x1)} ${N(t.y)}Q${N((t.x1 + t.x2) / 2)} ${N(t.y + (t.x2 - t.x1) * .12)} ${N(t.x2)} ${N(t.y)}`; return `<path d="${d}" fill="none" stroke="#1B1038" stroke-width="8" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${colors[id]}" stroke-width="4.5" stroke-linecap="round"/>`; }).join('')}
   ${b ? `<defs><mask id="sans-bras"><rect width="300" height="462" fill="#fff"/><path d="${b.body[1]}"/><path d="${b.body[2]}"/></mask><mask id="sans-corps"><rect width="300" height="462" fill="#fff"/><path d="${b.body[0]}"/></mask></defs>
-  <g fill="none" stroke="#C4006A" stroke-width="2.5" stroke-dasharray="6 5" stroke-linejoin="round"><g mask="url(#sans-bras)"><path d="${b.body[0]}"/></g><g mask="url(#sans-corps)"><path d="${b.body[1]}"/><path d="${b.body[2]}"/></g></g>` : ''}
+  <g fill="none" stroke="#5B1FA8" stroke-width="2.5" stroke-dasharray="6 5" stroke-linejoin="round"><g mask="url(#sans-bras)"><path d="${b.body[0]}"/></g><g mask="url(#sans-corps)"><path d="${b.body[1]}"/><path d="${b.body[2]}"/></g></g>` : ''}
   </svg>`;
 }
