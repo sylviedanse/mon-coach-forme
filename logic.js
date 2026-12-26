@@ -115,9 +115,9 @@ export function dayTotals(s, d) {
 /* ---------- Macros : p = protéines, g = glucides, l = lipides, en grammes ---------- */
 // part = part de l'énergie du jour ; kcal = énergie d'un gramme.
 export const MACROS = {
-  p: { label: 'Protéines', help: 'Elles entretiennent les muscles : viande, poisson, œufs, laitages, légumes secs.', part: 0.2, kcal: 4, c: '#FF7AB6' },
-  g: { label: 'Glucides', help: 'Ils donnent de l’énergie : pain, pâtes, riz, fruits, sucre.', part: 0.45, kcal: 4, c: '#FFC61A' },
-  l: { label: 'Lipides', help: 'Ce sont les bonnes et moins bonnes graisses : huiles, noix, avocat, fromage, beurre.', part: 0.35, kcal: 9, c: '#5CB6FF' },
+  p: { label: 'Protéines', help: 'Elles entretiennent les muscles : viande, poisson, œufs, laitages, légumes secs.', part: 0.2517, kcal: 4, c: '#FF7AB6' },
+  g: { label: 'Glucides', help: 'Ils donnent de l’énergie : pain, pâtes, riz, fruits, sucre.', part: 0.4026, kcal: 4, c: '#FFC61A' },
+  l: { label: 'Lipides', help: 'Ce sont les bonnes et moins bonnes graisses : huiles, noix, avocat, fromage, beurre.', part: 0.3457, kcal: 9, c: '#5CB6FF' },
 };
 const MK = Object.keys(MACROS);
 const r1 = (n) => Math.round(n * 10) / 10;

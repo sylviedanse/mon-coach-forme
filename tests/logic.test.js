@@ -93,7 +93,8 @@ test('aliments bien formés', () => {
 test('macros : cohérentes avec les calories, total du jour, anciens repas, sauvegarde', () => {
   const alcool = ['Vin', 'Bière', 'Champagne', 'Caïpirinha'];
   for (const f of FOODS) if (!alcool.includes(f.name)) assert.ok(Math.abs(4 * f.m.p + 4 * f.m.g + 9 * f.m.l - f.kcal) <= Math.max(20, f.kcal * 0.15), f.name);
-  assert.deepEqual(L.macroGoals(1800), { p: 90, g: 203, l: 70 });
+  assert.deepEqual(L.macroGoals(2000), { p: 126, g: 201, l: 77 });
+  assert.ok(Math.abs(Object.values(L.MACROS).reduce((a, x) => a + x.part, 0) - 1) < 1e-9);
   const pomme = FOODS.find((f) => f.name === 'Pomme');
   const t = L.dayMacros([
     { name: 'A', info: 'x', kcal: 100, m: { p: 10, g: 5, l: 2 } },
