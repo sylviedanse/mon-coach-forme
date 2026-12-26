@@ -112,6 +112,34 @@ export function dayTotals(s, d) {
   };
 }
 
+/* ---------- Macros : p = protéines, g = glucides, l = lipides, en grammes ---------- */
+// part = part de l'énergie du jour ; kcal = énergie d'un gramme.
+export const MACROS = {
+  p: { label: 'Protéines', help: 'Elles entretiennent les muscles : viande, poisson, œufs, laitages, légumes secs.', part: 0.2, kcal: 4, c: '#FF7AB6' },
+  g: { label: 'Glucides', help: 'Ils donnent de l’énergie : pain, pâtes, riz, fruits, sucre.', part: 0.45, kcal: 4, c: '#FFC61A' },
+  l: { label: 'Lipides', help: 'Ce sont les bonnes et moins bonnes graisses : huiles, noix, avocat, fromage, beurre.', part: 0.35, kcal: 9, c: '#5CB6FF' },
+};
+const MK = Object.keys(MACROS);
+const r1 = (n) => Math.round(n * 10) / 10;
+/** Ne garde que des macros complètes et plausibles, sinon null (= inconnues). */
+export const cleanMacros = (m) => (m && MK.every((k) => typeof m[k] === 'number' && m[k] >= 0 && m[k] <= 1000) ? Object.fromEntries(MK.map((k) => [k, r1(m[k])])) : null);
+export const scaleMacros = (m, by) => (m ? cleanMacros(Object.fromEntries(MK.map((k) => [k, m[k] * by]))) : null);
+export const macroGoals = (kcal) => Object.fromEntries(MK.map((k) => [k, Math.round((kcal * MACROS[k].part) / MACROS[k].kcal)]));
+/** Total du jour. Les repas notés avant l'arrivée des macros sont retrouvés dans la liste d'aliments. */
+export function dayMacros(meals, foods) {
+  const out = { p: 0, g: 0, l: 0, unknown: 0 };
+  for (const x of meals) {
+    let m = x.m;
+    if (!m && !x.scan) {
+      const f = foods.find((y) => y.name === x.name && (x.info === y.portion || x.info?.endsWith(` × ${y.portion}`)));
+      if (f) m = scaleMacros(f.m, f.kcal ? x.kcal / f.kcal : 1);
+    }
+    if (m) for (const k of MK) out[k] += m[k]; else if (x.kcal > 0) out.unknown++;
+  }
+  for (const k of MK) out[k] = Math.round(out[k]);
+  return out;
+}
+
 /* ---------- Mensurations : une fois par mois ---------- */
 export const MEASURES = {
   bras: { label: 'Bras', help: 'Au milieu, entre l’épaule et le coude, bras détendu.', min: 15, max: 80, c: '#FF8A1F' },
@@ -253,12 +281,15 @@ export function parseProduct(json) {
   const ok = (v) => v !== '' && v != null && Number.isFinite(Number(v)) && Number(v) >= 0;
   let k = ok(n['energy-kcal_100g']) ? Number(n['energy-kcal_100g']) : ok(n['energy_100g']) ? Number(n['energy_100g']) / 4.184 : null;
   if (k !== null && k > 910) k = null; // plus que de l'huile pure : donnée fausse
+  const mac = [n.proteins_100g, n.carbohydrates_100g, n.fat_100g];
+  const macOk = mac.every((v) => ok(v) && Number(v) <= 100) && mac.reduce((a, v) => a + Number(v), 0) <= 105;
   const q = Number(p.serving_quantity);
   const brand = String(p.brands || '').split(',')[0].trim();
   const name = String(p.product_name_fr || p.product_name || '').trim();
   return {
     name: [name || 'Produit sans nom', brand && !name.toLowerCase().includes(brand.toLowerCase()) ? brand : ''].filter(Boolean).join(' · ').slice(0, 80),
     kcal100: k === null ? null : Math.round(k),
+    m100: macOk ? cleanMacros({ p: Number(mac[0]), g: Number(mac[1]), l: Number(mac[2]) }) : null,
     serving: q > 0 && q <= 1000 ? Math.round(q) : null,
   };
 }
@@ -308,11 +339,11 @@ export function restore(text) {
     s.profile = { age: p.age, ageOn: p.ageOn, sex: p.sex, height: p.height, goal: p.goal, activity: p.activity, noDeficit: !!p.noDeficit, name: typeof p.name === 'string' ? p.name.trim().slice(0, 24) : '' };
   }
   s.meals = list(r.meals).filter((m) => isDay(m.d) && SLOTS[m.slot] && num(m.kcal, 0, 5000))
-    .map((m) => ({ id: uid(), d: m.d, slot: m.slot, name: str(m.name), info: str(m.info), kcal: Math.round(m.kcal), ...(m.scan ? { scan: true } : {}) }));
+    .map((m) => ({ id: uid(), d: m.d, slot: m.slot, name: str(m.name), info: str(m.info), kcal: Math.round(m.kcal), ...(cleanMacros(m.m) ? { m: cleanMacros(m.m) } : {}), ...(m.scan ? { scan: true } : {}) }));
   s.sports = list(r.sports).filter((m) => isDay(m.d) && Object.hasOwn(SPORTS, m.type) && INTENSITY[m.int] && num(m.min, 1, 600) && num(m.kcal, 0, 20000))
     .map((m) => ({ id: uid(), d: m.d, type: m.type, int: m.int, min: m.min, kcal: Math.round(m.kcal) }));
   s.foods = list(r.foods).filter((f) => f.name && num(f.kcal, 0, 5000))
-    .map((f) => ({ name: str(f.name), portion: str(f.portion), kcal: Math.round(f.kcal), e: '⭐', mine: true }));
+    .map((f) => ({ name: str(f.name), portion: str(f.portion), kcal: Math.round(f.kcal), ...(cleanMacros(f.m) ? { m: cleanMacros(f.m) } : {}), e: '⭐', mine: true }));
   for (const d of Object.keys(r.challenges || {})) if (isDay(d)) s.challenges[d] = true;
   for (const [d, n] of Object.entries(r.steps || {})) if (isDay(d) && num(n, 1, MAX_STEPS)) s.steps[d] = Math.round(n);
   for (const [d, n] of Object.entries(r.water || {})) if (isDay(d) && num(n, 1, MAX_WATER)) s.water[d] = Math.round(n);

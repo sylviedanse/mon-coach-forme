@@ -71,7 +71,9 @@ test('codes-barres', () => {
 });
 test('Open Food Facts', () => {
   assert.equal(L.parseProduct({ status: 0 }), null);
-  assert.deepEqual(L.parseProduct({ status: 1, product: { product_name: 'Pâte', brands: 'Marque,B', nutriments: { 'energy-kcal_100g': 539 }, serving_quantity: '15' } }), { name: 'Pâte · Marque', kcal100: 539, serving: 15 });
+  assert.deepEqual(L.parseProduct({ status: 1, product: { product_name: 'Pâte', brands: 'Marque,B', nutriments: { 'energy-kcal_100g': 539 }, serving_quantity: '15' } }), { name: 'Pâte · Marque', kcal100: 539, m100: null, serving: 15 });
+  const mac = (p, g, l) => L.parseProduct({ product: { nutriments: { 'energy-kcal_100g': 539, proteins_100g: p, carbohydrates_100g: g, fat_100g: l } } }).m100;
+  assert.deepEqual(mac(6.3, '57.5', 30.9), { p: 6.3, g: 57.5, l: 30.9 }); assert.equal(mac(6, 57), null); assert.equal(mac(60, 60, 30), null);
   assert.equal(L.parseProduct({ product: { nutriments: { energy_100g: 418.4 } } }).kcal100, 100);
   assert.equal(L.parseProduct({ product: { nutriments: {} } }).kcal100, null);
   assert.equal(L.parseProduct({ product: { nutriments: { 'energy-kcal_100g': 0 } } }).kcal100, 0);
@@ -87,6 +89,21 @@ test('aliments bien formés', () => {
   assert.ok(FOODS.length > 150);
   for (const f of FOODS) assert.ok(f.name && f.portion && f.e && f.kcal >= 0 && f.kcal <= 1100, f.name);
   assert.equal(new Set(FOODS.map((f) => f.name)).size, FOODS.length);
+});
+test('macros : cohérentes avec les calories, total du jour, anciens repas, sauvegarde', () => {
+  const alcool = ['Vin', 'Bière', 'Champagne', 'Caïpirinha'];
+  for (const f of FOODS) if (!alcool.includes(f.name)) assert.ok(Math.abs(4 * f.m.p + 4 * f.m.g + 9 * f.m.l - f.kcal) <= Math.max(20, f.kcal * 0.15), f.name);
+  assert.deepEqual(L.macroGoals(1800), { p: 90, g: 203, l: 70 });
+  const pomme = FOODS.find((f) => f.name === 'Pomme');
+  const t = L.dayMacros([
+    { name: 'A', info: 'x', kcal: 100, m: { p: 10, g: 5, l: 2 } },
+    { name: 'Pomme', info: `2 × ${pomme.portion}`, kcal: 160 }, // noté avant les macros
+    { name: 'Mystère', info: 'noté à la main', kcal: 300 }, { name: 'Pomme', info: '100 g ou ml', kcal: 50, scan: true },
+  ], FOODS);
+  assert.deepEqual(t, { p: 11, g: 41, l: 3, unknown: 2 });
+  const s = mk(); s.meals.push({ d: T, slot: 'midi', name: 'a', info: '', kcal: 1, m: { p: 1.25, g: 2, l: 3 } }, { d: T, slot: 'midi', name: 'b', info: '', kcal: 1, m: { p: 'x' } });
+  s.foods.push({ name: 'a', portion: 'p', kcal: 1, m: { p: 1, g: 2, l: 3 } });
+  const r = L.restore(JSON.stringify(s)); assert.deepEqual(r.meals[0].m, { p: 1.3, g: 2, l: 3 }); assert.ok(!r.meals[1].m); assert.deepEqual(r.foods[0].m, { p: 1, g: 2, l: 3 });
 });
 test('sauvegarde aller-retour et fichiers abîmés', () => {
   const s = mk(); s.meals.push({ id: 'a', d: T, slot: 'midi', name: '<b>x', info: 'i', kcal: 100, scan: true }); s.challenges[T] = true;
