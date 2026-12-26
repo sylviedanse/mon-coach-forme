@@ -118,6 +118,12 @@ test('sauvegarde aller-retour et fichiers abîmés', () => {
   assert.ok(L.restore(JSON.stringify(mk({ goal: 65 }, 64))).profile);
 });
 
+test('mensurations : fesses à la place du mollet, sans perdre les anciennes données', () => {
+  assert.deepEqual(Object.keys(L.MEASURES), ['bras', 'poitrine', 'taille', 'hanches', 'fesses', 'cuisse']);
+  const s = mk(); s.measures = [{ d: T, v: { hanches: 100, mollet: 37 } }, { d: '2026-05-01', v: { fesses: 105 } }];
+  const r = L.restore(JSON.stringify(s)); assert.deepEqual(L.measuresAt(r, T), { fesses: 105, hanches: 100, mollet: 37 });
+  assert.equal(L.fillMeasures({ hanches: 100 }, 165, 70).fesses, 100);
+});
 test('mensurations : départ, mois, points sans rapport avec les centimètres', () => {
   const s = mk(); const x0 = L.xp(s);
   assert.ok(L.measureStatus(s, T).first);

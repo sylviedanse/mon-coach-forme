@@ -255,7 +255,7 @@ function corps() {
   const all = L.sortedMeasures(S), st = L.measureStatus(S, today());
   const head = `<h1>Ma silhouette</h1>${switcher()}`;
   if (!all.length) return `${head}<section class="card"><div class="row"><span class="emo">📏</span><h2 class="grow">Mon point de départ</h2></div>
-    <p>Prends un mètre de couture et note tes tours : bras, poitrine, taille, hanches, cuisse et mollet. Je t'explique où le placer.</p>
+    <p>Prends un mètre de couture et note tes tours : bras, poitrine, taille, hanches, fesses et cuisse. Je t'explique où le placer.</p>
     <p>Un mannequin sera dessiné avec tes mesures. Une fois par mois, tu recommences et tu vois l'évolution.</p>
     <p class="note">La balance ne dit pas tout : en perdant du gras et en gagnant du muscle, ton poids peut stagner alors que ta silhouette change.</p>
     <button class="btn go" data-a="measure">Noter mes mensurations</button></section>`;
@@ -301,6 +301,8 @@ function submitMeasure(f) {
   }
   if (!Object.keys(e).length && !Object.keys(v).length) e.all = 'Remplis au moins une mesure.';
   if (!showErrors(f, e)) return;
+  const old = S.measures.find((m) => m.d === today())?.v.mollet;
+  if (old) v.mollet = old;
   S.measures = S.measures.filter((m) => m.d !== today()).concat({ d: today(), v });
   corpsDay = today(); tab = 'corps'; close(); scrollTo(0, 0);
   commit('Mesures enregistrées, bravo !');

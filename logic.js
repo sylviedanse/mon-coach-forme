@@ -145,10 +145,12 @@ export const MEASURES = {
   bras: { label: 'Bras', help: 'Au milieu, entre l’épaule et le coude, bras détendu.', min: 15, max: 80, c: '#FF8A1F' },
   poitrine: { label: 'Poitrine', help: 'À l’endroit le plus large, mètre bien horizontal.', min: 50, max: 200, c: '#FF4FA3' },
   taille: { label: 'Taille', help: 'Au plus creux, un peu au-dessus du nombril, sans rentrer le ventre.', min: 40, max: 200, c: '#FFC61A' },
-  hanches: { label: 'Hanches', help: 'À l’endroit le plus large des fesses, pieds joints.', min: 50, max: 220, c: '#9B5CFF' },
+  hanches: { label: 'Hanches', help: 'Au niveau des os du bassin, au-dessus des fesses, mètre bien horizontal.', min: 50, max: 220, c: '#9B5CFF' },
+  fesses: { label: 'Fesses', help: 'À l’endroit le plus large des fesses, pieds joints.', min: 50, max: 220, c: '#FF4F5E' },
   cuisse: { label: 'Cuisse', help: 'En haut, à l’endroit le plus large. Toujours la même jambe.', min: 25, max: 120, c: '#2FD07F' },
-  mollet: { label: 'Mollet', help: 'À l’endroit le plus large, debout.', min: 18, max: 80, c: '#FF4F5E' },
 };
+// Anciennement mesuré : gardé dans les données, plus demandé ni affiché.
+const OLD_MEASURES = { mollet: { min: 18, max: 80 } };
 export const sortedMeasures = (s) => [...s.measures].sort((a, b) => (a.d < b.d ? -1 : 1));
 /** Dernière valeur connue de chaque zone à une date donnée. */
 export const measuresAt = (s, d) => Object.assign({}, ...sortedMeasures(s).filter((m) => m.d <= d).map((m) => m.v));
@@ -168,7 +170,7 @@ export function monthlyMeasures(s) {
 /** Complète les zones non mesurées avec une valeur moyenne, qui ne change jamais ensuite. */
 export function fillMeasures(v, cm, startKg) {
   const f = (Math.sqrt(bmi(startKg, cm) / 22) * cm) / 165;
-  const out = { bras: 27 * f, poitrine: 88 * f, taille: 72 * f, hanches: 96 * f, cuisse: 55 * f, mollet: 36 * f };
+  const out = { bras: 27 * f, poitrine: 88 * f, taille: 72 * f, hanches: 92 * f, fesses: v.hanches ?? 97 * f, cuisse: 55 * f, mollet: 36 * f };
   return { ...out, ...v };
 }
 /** Loupe : grossit l'écart avec le départ pour qu'il se voie sur le dessin. */
@@ -325,7 +327,7 @@ export function restore(text) {
   s.weights = [...byDay.values()];
   const mes = new Map();
   for (const m of list(r.measures)) {
-    const v = Object.fromEntries(Object.entries(MEASURES).filter(([k, x]) => num(m.v?.[k], x.min, x.max)).map(([k]) => [k, m.v[k]]));
+    const v = Object.fromEntries(Object.entries({ ...MEASURES, ...OLD_MEASURES }).filter(([k, x]) => num(m.v?.[k], x.min, x.max)).map(([k]) => [k, m.v[k]]));
     if (isDay(m.d) && Object.keys(v).length) mes.set(m.d, { d: m.d, v });
   }
   s.measures = [...mes.values()];

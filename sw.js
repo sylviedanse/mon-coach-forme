@@ -1,7 +1,7 @@
 // Garde l'application sur le téléphone pour qu'elle marche sans internet.
 // Changer VERSION à chaque mise à jour des fichiers.
 const PREFIX = 'mon-coach-forme-';
-const VERSION = PREFIX + '13';
+const VERSION = PREFIX + '14';
 const FILES = ['./', 'style.css', 'app.js', 'logic.js', 'data.js', 'savoirs.js', 'ara.js', 'mannequin.js', 'manifest.webmanifest', 'fredoka.woff2', 'berkshire.woff2', 'plumes.svg', 'confettis.svg',
   'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable.png', 'zxing-reader.js', 'zxing_reader.wasm'];
 
