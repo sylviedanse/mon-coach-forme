@@ -106,6 +106,14 @@ test('macros : cohérentes avec les calories, total du jour, anciens repas, sauv
   s.foods.push({ name: 'a', portion: 'p', kcal: 1, m: { p: 1, g: 2, l: 3 } });
   const r = L.restore(JSON.stringify(s)); assert.deepEqual(r.meals[0].m, { p: 1.3, g: 2, l: 3 }); assert.ok(!r.meals[1].m); assert.deepEqual(r.foods[0].m, { p: 1, g: 2, l: 3 });
 });
+test('grammes exacts : chaque aliment a un poids plausible', () => {
+  for (const f of FOODS) { const w = L.portionSize(f.portion); assert.ok(w && w.n >= 5 && w.n <= 500, f.name); assert.ok((f.kcal / w.n) * 100 <= 910, f.name); }
+  assert.deepEqual(L.portionSize('5 noix (25 g)'), { n: 25, unit: 'g' });
+  assert.deepEqual(L.portionSize('1\u202f250 g ou ml'), { n: 1250, unit: 'g ou ml' });
+  assert.deepEqual(L.portionSize('12,5 g ou ml'), { n: 12.5, unit: 'g ou ml' });
+  assert.equal(L.portionSize('ma portion'), null); assert.equal(L.portionSize('2 gâteaux'), null);
+  assert.equal(L.dayMacros([{ name: 'Pomme', info: '2 × 1 pomme', kcal: 160 }], FOODS).unknown, 0);
+});
 test('sauvegarde aller-retour et fichiers abîmés', () => {
   const s = mk(); s.meals.push({ id: 'a', d: T, slot: 'midi', name: '<b>x', info: 'i', kcal: 100, scan: true }); s.challenges[T] = true;
   s.sports.push({ id: 'b', d: T, type: 'velo', int: 0, min: 20, kcal: 90 }); L.awardBadges(s, T);

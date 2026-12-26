@@ -461,10 +461,18 @@ function foodSheet() {
 const macroLine = (m) => (m ? `Protéines ${fr(m.p)} g · Glucides ${fr(m.g)} g · Lipides ${fr(m.l)} g` : 'Macros inconnues pour cet aliment');
 const QTY = [[0.5, '½'], [1, '1'], [1.5, '1 ½'], [2, '2'], [3, '3']];
 let picked = null;
+/** Part de la portion choisie : bouton, ou grammes exacts. NaN si la saisie n'est pas valable. */
+function portionRatio(f) {
+  if (f.elements.qty.value) return Number(f.elements.qty.value);
+  const g = num(f.elements.g?.value ?? '');
+  return g > 0 && g <= 3000 ? g / L.portionSize(picked.portion).n : NaN;
+}
 function portionSheet(f) {
   picked = f;
+  const size = L.portionSize(f.portion);
   open(`${esc(f.e)} ${esc(f.name)}`, `<form data-f="portion" novalidate>
     ${radios('qty', `Combien de portions ? <small>1 portion = ${esc(f.portion)}</small>`, QTY, 1)}
+    ${size ? field('g', 'Ou le poids exact', size.unit, fmtIn(size.n), 'decimal', size.unit === 'ml' ? '' : 'Pèse seulement ce que tu manges : sans peau, os ni noyau.') : '<p class="note">Je ne connais pas le poids de cette portion. Pour compter en grammes, note cet aliment à nouveau à la main.</p>'}
     <div class="result"><b id="live">${fr(f.kcal)}</b><br>calories environ<small id="live-m">${macroLine(f.m)}</small></div>${slotPick()}
     <button class="btn go">Ajouter</button>
     ${f.mine ? '<button type="button" class="link" data-a="forget">Retirer de mes aliments</button>' : ''}</form>`);
@@ -485,7 +493,7 @@ function manualSheet({ name = '', note = '', scan = false } = {}) {
   open('Noter à la main', `${note ? `<p class="note">${note}</p>` : ''}<form data-f="manual" data-scan="${scan ? 1 : ''}" novalidate>
     <div class="field"><label for="name">Nom de l'aliment</label><input type="text" id="name" name="name" maxlength="80" autocomplete="off" value="${esc(name)}" placeholder="Tarte de mamie"><p class="err" id="name-err" role="alert"></p></div>
     ${radios('mode', 'Que sais-tu ?', [['total', 'Les calories', 'de ma portion'], ['cent', "L'étiquette", 'pour 100 g']], scan ? 'cent' : 'total')}
-    <div data-mode="total" ${scan ? 'hidden' : ''}>${field('kcal', 'Calories de ma portion', 'kcal', '', 'decimal', 'Pas sûre ? Un petit en-cas fait environ 150, un plat complet environ 600.')}</div>
+    <div data-mode="total" ${scan ? 'hidden' : ''}>${field('kcal', 'Calories de ma portion', 'kcal', '', 'decimal', 'Pas sûre ? Un petit en-cas fait environ 150, un plat complet environ 600.')}${field('w', 'Poids de ma portion (facultatif)', 'g ou ml', '', 'decimal', 'Il te servira à compter au gramme près la prochaine fois.')}</div>
     <div data-mode="cent" class="stack" ${scan ? '' : 'hidden'}>${field('k100', 'Calories pour 100 g ou 100 ml', 'kcal', '', 'decimal', 'Sur l\'emballage, cherche « Énergie » et prends le nombre suivi de <b>kcal</b> (pas kJ).')}${field('grams', 'Ma portion', 'g ou ml', '', 'decimal')}</div>
     <details id="macros"><summary>Ajouter les macros (facultatif)</summary><div class="stack"><p>Recopie les trois nombres, <b data-mode="total" ${scan ? 'hidden' : ''}>pour ma portion</b><b data-mode="cent" ${scan ? '' : 'hidden'}>pour 100 g ou 100 ml</b>.</p>${Object.entries(L.MACROS).map(([k, x]) => field(`m-${k}`, x.label, 'g', '')).join('')}</div></details>
     ${slotPick()}
@@ -504,6 +512,9 @@ function submitManual(f) {
   } else {
     kcal = Math.round(num(d.get('kcal')));
     if (!(kcal >= 0 && kcal <= 5000)) e.kcal = 'Indique un nombre entre 0 et 5 000.';
+    const w = num(d.get('w'));
+    if (d.get('w').trim() && !(w > 0 && w <= 3000)) e.w = 'Indique un poids entre 1 et 3 000, ou laisse vide.';
+    else if (w) info = portion = `${fr(w, 1)} g ou ml`;
   }
   const raw = Object.keys(L.MACROS).map((k) => [k, String(d.get(`m-${k}`)).trim()]);
   let m = null;
@@ -739,7 +750,7 @@ document.addEventListener('click', (e) => { const b = e.target.closest('[data-a]
 
 const F = {
   profile: submitProfile, manual: submitManual, measure: submitMeasure,
-  portion: (f) => { const q = Number(f.elements.qty.value), p = picked; addMeal({ slot: f.elements.slot.value, name: p.name, info: q === 1 ? p.portion : `${fr(q, 1)} × ${p.portion}`, kcal: Math.round(p.kcal * q), m: L.scaleMacros(p.m, q) }); },
+  portion: (f) => { const q = portionRatio(f), p = picked, exact = !f.elements.qty.value; if (!showErrors(f, q > 0 ? {} : { g: 'Indique une quantité entre 1 et 3 000.' })) return; addMeal({ slot: f.elements.slot.value, name: p.name, info: exact ? `${fr(num(f.elements.g.value), 1)} ${L.portionSize(p.portion).unit}` : q === 1 ? p.portion : `${fr(q, 1)} × ${p.portion}`, kcal: Math.round(p.kcal * q), m: L.scaleMacros(p.m, q) }); },
   product: (f) => {
     const g = num(f.elements.grams.value), p = picked;
     if (!showErrors(f, g > 0 && g <= 3000 ? {} : { grams: 'Indique une quantité entre 1 et 3 000.' })) return;
@@ -788,7 +799,9 @@ document.addEventListener('input', (e) => {
   if (t.name === 'mode') f.querySelectorAll('[data-mode]').forEach((x) => { x.hidden = x.dataset.mode !== t.value; });
   if (t.name === 'preset') (f.elements.grams || f.elements.min).value = t.value;
   if (t.name === 'grams' || t.name === 'min') f.querySelectorAll('[name=preset]').forEach((x) => { x.checked = x.value === t.value; });
-  if (f.dataset.f === 'portion') { const q = Number(f.elements.qty.value); $('#live').textContent = fr(Math.round(picked.kcal * q)); $('#live-m').textContent = macroLine(L.scaleMacros(picked.m, q)); }
+  if (t.name === 'qty' && f.elements.g) f.elements.g.value = fmtIn(Math.round(L.portionSize(picked.portion).n * Number(t.value) * 10) / 10);
+  if (t.name === 'g') { const r = num(t.value) / L.portionSize(picked.portion).n; f.querySelectorAll('[name=qty]').forEach((x) => { x.checked = Number(x.value) === r; }); }
+  if (f.dataset.f === 'portion') { const q = portionRatio(f) || 0; $('#live').textContent = fr(Math.round(picked.kcal * q)); $('#live-m').textContent = macroLine(L.scaleMacros(picked.m, q)); }
   if (f.dataset.f === 'product') { const g = num(f.elements.grams.value); $('#live').textContent = g >= 0 ? fr((picked.kcal100 * g) / 100) : '0'; $('#live-m').textContent = macroLine(L.scaleMacros(picked.m100, g >= 0 ? g / 100 : 0)); }
   if (f.dataset.f === 'sport') liveSport(f);
 });

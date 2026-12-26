@@ -125,13 +125,21 @@ const r1 = (n) => Math.round(n * 10) / 10;
 export const cleanMacros = (m) => (m && MK.every((k) => typeof m[k] === 'number' && m[k] >= 0 && m[k] <= 1000) ? Object.fromEntries(MK.map((k) => [k, r1(m[k])])) : null);
 export const scaleMacros = (m, by) => (m ? cleanMacros(Object.fromEntries(MK.map((k) => [k, m[k] * by]))) : null);
 export const macroGoals = (kcal) => Object.fromEntries(MK.map((k) => [k, Math.round((kcal * MACROS[k].part) / MACROS[k].kcal)]));
+/** Poids écrit dans une portion : « 1 tranche (40 g) » donne { n: 40, unit: 'g' }. null = inconnu. */
+export function portionSize(portion) {
+  const m = /(\d+(?:[.,]\d+)?) ?(g ou ml|ml|g)(?![a-zà-ÿ])/.exec(String(portion).replace(/[\u00a0\u202f]/g, ''));
+  const n = m ? Number(m[1].replace(',', '.')) : 0;
+  return n > 0 ? { n, unit: m[2] } : null;
+}
+// « 1 pomme » est devenu « 1 pomme (environ 150 g) » : les anciens repas portent encore l'ancien texte.
+const oldPortion = (p) => p.replace(/ \(environ [^)]*\)$/, '');
 /** Total du jour. Les repas notés avant l'arrivée des macros sont retrouvés dans la liste d'aliments. */
 export function dayMacros(meals, foods) {
   const out = { p: 0, g: 0, l: 0, unknown: 0 };
   for (const x of meals) {
     let m = x.m;
     if (!m && !x.scan) {
-      const f = foods.find((y) => y.name === x.name && (x.info === y.portion || x.info?.endsWith(` × ${y.portion}`)));
+      const f = foods.find((y) => y.name === x.name && [y.portion, oldPortion(y.portion)].some((o) => x.info === o || x.info?.endsWith(` × ${o}`)));
       if (f) m = scaleMacros(f.m, f.kcal ? x.kcal / f.kcal : 1);
     }
     if (m) for (const k of MK) out[k] += m[k]; else if (x.kcal > 0) out.unknown++;
